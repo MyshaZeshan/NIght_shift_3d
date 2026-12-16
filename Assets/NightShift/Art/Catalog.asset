@@ -1,0 +1,433 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 80af8c3f6afa0ba40897df1692960e0a, type: 3}
+  m_Name: Catalog
+  m_EditorClassIdentifier: Assembly-CSharp::ProductCatalog
+  products:
+  - id: soup
+    label: Tomato soup
+    price: 1.29
+    meshes:
+    - {fileID: 4300000, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: 2332003678116200818, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: -7190599470474875139, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    materials:
+    - {fileID: 2100000, guid: 3eefb2d59eba26a4a907b9db8d02bd60, type: 2}
+    - {fileID: 2100000, guid: 9834f3a286d01654f820f35b20b04df0, type: 2}
+    - {fileID: 2100000, guid: 9834f3a286d01654f820f35b20b04df0, type: 2}
+    size: {x: 0.078, y: 0.112, z: 0.078}
+  - id: beans
+    label: Beans
+    price: 0.99
+    meshes:
+    - {fileID: 2266521528799885924, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: -9008232362364175017, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: 5901634720723165855, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    materials:
+    - {fileID: 2100000, guid: c4d237b1c95088b4cbf0bc69f2589fb5, type: 2}
+    - {fileID: 2100000, guid: 9834f3a286d01654f820f35b20b04df0, type: 2}
+    - {fileID: 2100000, guid: 9834f3a286d01654f820f35b20b04df0, type: 2}
+    size: {x: 0.078, y: 0.112, z: 0.078}
+  - id: corn
+    label: Sweetcorn
+    price: 1.09
+    meshes:
+    - {fileID: -8648363760398731973, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: 6594524381608396614, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: -4276850362822003600, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    materials:
+    - {fileID: 2100000, guid: de62c2eb3fa66a64e83ede4a3ffeb351, type: 2}
+    - {fileID: 2100000, guid: 9834f3a286d01654f820f35b20b04df0, type: 2}
+    - {fileID: 2100000, guid: 9834f3a286d01654f820f35b20b04df0, type: 2}
+    size: {x: 0.078, y: 0.112, z: 0.078}
+  - id: catfood
+    label: Cat food
+    price: 0.89
+    meshes:
+    - {fileID: -632524134999655644, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: -2909638720066697987, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: -9132428166437713911, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    materials:
+    - {fileID: 2100000, guid: 118a1f06d1c5ff647a2e0e8f02f05354, type: 2}
+    - {fileID: 2100000, guid: 9834f3a286d01654f820f35b20b04df0, type: 2}
+    - {fileID: 2100000, guid: 9834f3a286d01654f820f35b20b04df0, type: 2}
+    size: {x: 0.086, y: 0.07, z: 0.086}
+  - id: energy
+    label: Volt energy drink
+    price: 2.49
+    meshes:
+    - {fileID: 8387053109965147796, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: -9023723017150281732, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: -6042268475623486253, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    materials:
+    - {fileID: 2100000, guid: a596f3a303174194897a3e4fe0df0231, type: 2}
+    - {fileID: 2100000, guid: 9834f3a286d01654f820f35b20b04df0, type: 2}
+    - {fileID: 2100000, guid: 9834f3a286d01654f820f35b20b04df0, type: 2}
+    size: {x: 0.058, y: 0.165, z: 0.058}
+  - id: pasta
+    label: Pasta
+    price: 1.79
+    meshes:
+    - {fileID: -6992251992672924342, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    materials:
+    - {fileID: 2100000, guid: 8912069712e5ef149a29894f58b27db5, type: 2}
+    size: {x: 0.16, y: 0.25, z: 0.07}
+  - id: rice
+    label: Rice
+    price: 2.29
+    meshes:
+    - {fileID: -8623106765280485063, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    materials:
+    - {fileID: 2100000, guid: 79bc365dbc4eb384489cfafe14aa7e88, type: 2}
+    size: {x: 0.15, y: 0.22, z: 0.08}
+  - id: sauce
+    label: Pasta sauce
+    price: 2.79
+    meshes:
+    - {fileID: 8759040623000038398, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: -9037032351261046912, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: -1577694513048075388, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    materials:
+    - {fileID: 2100000, guid: 6351817376bca864cba0c32604fe1c1d, type: 2}
+    - {fileID: 2100000, guid: 7effd91552433904881eb4c269532c57, type: 2}
+    - {fileID: 2100000, guid: 2c15d0adb84160d43be4edbdbe128714, type: 2}
+    size: {x: 0.084, y: 0.16, z: 0.084}
+  - id: cereal
+    label: Honey ring cereal
+    price: 3.99
+    meshes:
+    - {fileID: -2027130850895271457, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    materials:
+    - {fileID: 2100000, guid: 40b01fe9e958cf541a5f3a469e9b1930, type: 2}
+    size: {x: 0.195, y: 0.3, z: 0.065}
+  - id: chips
+    label: Sea salt chips
+    price: 1.99
+    meshes:
+    - {fileID: 279253961633024331, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    materials:
+    - {fileID: 2100000, guid: 4db8cfd3500dad842a977ef65bebd49d, type: 2}
+    size: {x: 0.2, y: 0.27, z: 0.1}
+  - id: chipsb
+    label: Onion chips
+    price: 1.99
+    meshes:
+    - {fileID: -2637742727722305697, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    materials:
+    - {fileID: 2100000, guid: e22ef940034bde14c8732cddd3a41bee, type: 2}
+    size: {x: 0.2, y: 0.27, z: 0.1}
+  - id: cookies
+    label: Chocolate chip cookies
+    price: 2.49
+    meshes:
+    - {fileID: -8314026990985047840, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    materials:
+    - {fileID: 2100000, guid: d7c51391321082547bda4df1a269ba3a, type: 2}
+    size: {x: 0.21, y: 0.14, z: 0.06}
+  - id: crackers
+    label: Crackers
+    price: 2.19
+    meshes:
+    - {fileID: 2669444911345789523, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    materials:
+    - {fileID: 2100000, guid: 62272fdaae0961d44b5abd0311160f72, type: 2}
+    size: {x: 0.15, y: 0.2, z: 0.06}
+  - id: choc
+    label: Dark chocolate
+    price: 1.89
+    meshes:
+    - {fileID: -6991514211213307869, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    materials:
+    - {fileID: 2100000, guid: d037908445037414e812d445e202e71c, type: 2}
+    size: {x: 0.085, y: 0.165, z: 0.018}
+  - id: bread
+    label: Sliced bread
+    price: 2.09
+    meshes:
+    - {fileID: 4545638981545792222, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    materials:
+    - {fileID: 2100000, guid: 930a46548515eb644925b25d535c3225, type: 2}
+    size: {x: 0.27, y: 0.135, z: 0.12}
+  - id: buns
+    label: Buns
+    price: 2.39
+    meshes:
+    - {fileID: 5974331952848131753, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    materials:
+    - {fileID: 2100000, guid: 41df5ca4bb3667e45a6f4d7bc16358a3, type: 2}
+    size: {x: 0.24, y: 0.11, z: 0.14}
+  - id: jam
+    label: Strawberry jam
+    price: 2.59
+    meshes:
+    - {fileID: 8617732368589436008, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: -8700770617516362863, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: -4792197720178943030, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    materials:
+    - {fileID: 2100000, guid: c4a1e11a88f81304d85375f5e77dcde8, type: 2}
+    - {fileID: 2100000, guid: 43e2143aad3b71e42a1b1b2b99530fcb, type: 2}
+    - {fileID: 2100000, guid: facc304112ec04c4cb6d2d0109211932, type: 2}
+    size: {x: 0.074, y: 0.1, z: 0.074}
+  - id: honey
+    label: Honey
+    price: 4.19
+    meshes:
+    - {fileID: 1188886385771743180, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: -100226155489342396, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: -4579361497288795557, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    materials:
+    - {fileID: 2100000, guid: e3323da46229a0947abd0e80b0b019ff, type: 2}
+    - {fileID: 2100000, guid: cd0c488577fb959498357a33b0ac58ab, type: 2}
+    - {fileID: 2100000, guid: 0ed75ca1014a01746901658c9f873f01, type: 2}
+    size: {x: 0.074, y: 0.11, z: 0.074}
+  - id: flour
+    label: Flour
+    price: 1.49
+    meshes:
+    - {fileID: 7420998922526685481, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    materials:
+    - {fileID: 2100000, guid: f758595f92e207c418bee20dac233783, type: 2}
+    size: {x: 0.12, y: 0.19, z: 0.085}
+  - id: sugar
+    label: Sugar
+    price: 1.69
+    meshes:
+    - {fileID: -428382764093064546, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    materials:
+    - {fileID: 2100000, guid: bcdb6c83b3cdb7044a26488966825b7d, type: 2}
+    size: {x: 0.11, y: 0.17, z: 0.08}
+  - id: battery
+    label: Batteries
+    price: 5.49
+    meshes:
+    - {fileID: -4001752127549567469, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    materials:
+    - {fileID: 2100000, guid: bb72a937380addd4aac2baa7ae92100b, type: 2}
+    size: {x: 0.11, y: 0.15, z: 0.025}
+  - id: bulbs
+    label: Light bulbs
+    price: 3.29
+    meshes:
+    - {fileID: 2271997306477497515, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    materials:
+    - {fileID: 2100000, guid: a6258971706abc341a60d35a2e6d5ea3, type: 2}
+    size: {x: 0.12, y: 0.12, z: 0.065}
+  - id: candles
+    label: Candles
+    price: 2.99
+    meshes:
+    - {fileID: -2380035950931732866, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    materials:
+    - {fileID: 2100000, guid: fe9357cdf7e7d6848a6f45a72c559ac6, type: 2}
+    size: {x: 0.13, y: 0.18, z: 0.045}
+  - id: tissue
+    label: Tissues
+    price: 1.59
+    meshes:
+    - {fileID: 4307146203440853470, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    materials:
+    - {fileID: 2100000, guid: 5e93382bd2e5b344db6fce9bd78d06c2, type: 2}
+    size: {x: 0.23, y: 0.09, z: 0.12}
+  - id: matches
+    label: Matches
+    price: 0.59
+    meshes:
+    - {fileID: 5453286041429607725, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    materials:
+    - {fileID: 2100000, guid: bcc8b34c3e8454340b04edcac7aeee5c, type: 2}
+    size: {x: 0.11, y: 0.07, z: 0.03}
+  - id: bleach
+    label: Bleach
+    price: 2.19
+    meshes:
+    - {fileID: 6821922592741111138, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: -2197063812851967976, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: -7502376482265026848, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: 3125817461320125246, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    materials:
+    - {fileID: 2100000, guid: f0f33baa44e40d34098a866d92f0c6a9, type: 2}
+    - {fileID: 2100000, guid: f0f33baa44e40d34098a866d92f0c6a9, type: 2}
+    - {fileID: 2100000, guid: d0f6767112db5f24ab4e6c04c4e46c7e, type: 2}
+    - {fileID: 2100000, guid: 26fea5efe0eaad849ad7e4a58e3e423a, type: 2}
+    size: {x: 0.145, y: 0.27, z: 0.0725}
+  - id: deterg
+    label: Laundry wash
+    price: 6.99
+    meshes:
+    - {fileID: 6694137680241222316, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: 1361069133017814875, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: 5419975366462138401, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: 9164502546102068459, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    materials:
+    - {fileID: 2100000, guid: 34fbfa668f1148c459a0c8a297133a4b, type: 2}
+    - {fileID: 2100000, guid: 34fbfa668f1148c459a0c8a297133a4b, type: 2}
+    - {fileID: 2100000, guid: 9a6166c698d30854f967baaee23d1284, type: 2}
+    - {fileID: 2100000, guid: 993f2720c1cd59143986bc370617c395, type: 2}
+    size: {x: 0.18, y: 0.27, z: 0.09}
+  - id: spray
+    label: Lemon cleaner
+    price: 2.89
+    meshes:
+    - {fileID: 7853339855712503829, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: 1340468770210526335, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: 5657131989369515301, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    materials:
+    - {fileID: 2100000, guid: 082cb5606f808a9489bc05d9f1e5e689, type: 2}
+    - {fileID: 2100000, guid: 3af54829345c07340bb86471a3ae0666, type: 2}
+    - {fileID: 2100000, guid: b508a106f6a58f7408c9886fbdd745f5, type: 2}
+    size: {x: 0.08, y: 0.26, z: 0.08}
+  - id: soap
+    label: Soap
+    price: 0.99
+    meshes:
+    - {fileID: -9071088852501914986, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    materials:
+    - {fileID: 2100000, guid: f0d85565e64af1c4fb4e96a1ebd10936, type: 2}
+    size: {x: 0.1, y: 0.065, z: 0.04}
+  - id: dogfood
+    label: Dog food
+    price: 8.49
+    meshes:
+    - {fileID: 2476440830125305775, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    materials:
+    - {fileID: 2100000, guid: a8dded0d08828e040948b208029b098f, type: 2}
+    size: {x: 0.24, y: 0.32, z: 0.13}
+  - id: milk
+    label: Milk
+    price: 1.89
+    meshes:
+    - {fileID: 6797432166351577388, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: 648449424512509983, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: -1917720144462013060, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    materials:
+    - {fileID: 2100000, guid: 43587cd9c9681d144b8dda6e47572dda, type: 2}
+    - {fileID: 2100000, guid: eaffae1b44962e147823b741623fc71a, type: 2}
+    - {fileID: 2100000, guid: 39ea5122f36b23c4ebe22d126728922a, type: 2}
+    size: {x: 0.092, y: 0.257, z: 0.092}
+  - id: milkg
+    label: Low fat milk
+    price: 1.89
+    meshes:
+    - {fileID: 5896006275298458181, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: -6609418937415547702, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: 4985913360915939861, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    materials:
+    - {fileID: 2100000, guid: 17d962480a93ac34cb1c7dcb93c9d3c8, type: 2}
+    - {fileID: 2100000, guid: ab2fc73c4ec377a4eb6ee71a3e800277, type: 2}
+    - {fileID: 2100000, guid: 55eccdde717e8b442bc5fa2e2c27ff2e, type: 2}
+    size: {x: 0.092, y: 0.257, z: 0.092}
+  - id: juice
+    label: Orange juice
+    price: 2.99
+    meshes:
+    - {fileID: 6458189745627290261, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: 1565082854267217446, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: -529815936967749801, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    materials:
+    - {fileID: 2100000, guid: e6021de300dc2e3409cc259f490b01b0, type: 2}
+    - {fileID: 2100000, guid: d5869343881e7724290606ddd27e25d5, type: 2}
+    - {fileID: 2100000, guid: 004cc2ff8d5550f40b88235ba7b3bdc9, type: 2}
+    size: {x: 0.092, y: 0.257, z: 0.092}
+  - id: yogurt
+    label: Berry yogurt
+    price: 0.79
+    meshes:
+    - {fileID: -3721492635496407711, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: -7053530873109606706, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    materials:
+    - {fileID: 2100000, guid: 3901d4301632e85499d08ccfb98620ef, type: 2}
+    - {fileID: 2100000, guid: 60d1708fe4204d74c9bfa9ef4d5064fd, type: 2}
+    size: {x: 0.076, y: 0.085, z: 0.076}
+  - id: butter
+    label: Butter
+    price: 2.69
+    meshes:
+    - {fileID: 5798745439307438906, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    materials:
+    - {fileID: 2100000, guid: 36b7650e74de2d14083b4daad94f3a3e, type: 2}
+    size: {x: 0.13, y: 0.06, z: 0.07}
+  - id: cola
+    label: Cola
+    price: 1.99
+    meshes:
+    - {fileID: 508617201801104423, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: 2159988727730927134, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: -6090615203347227443, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    materials:
+    - {fileID: 2100000, guid: 799559020bf65cf4e859232ebdf82625, type: 2}
+    - {fileID: 2100000, guid: b7628b2355ef5b847af1d5b7a3af5737, type: 2}
+    - {fileID: 2100000, guid: 606b6e4d11986c44baa581868139f2d0, type: 2}
+    size: {x: 0.084, y: 0.31, z: 0.084}
+  - id: lemon
+    label: Lemonade
+    price: 1.99
+    meshes:
+    - {fileID: -168890830680809542, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: 6927362456724545116, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: -3413405785297291946, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    materials:
+    - {fileID: 2100000, guid: 310e9bf034728ec46bc98bf84804e467, type: 2}
+    - {fileID: 2100000, guid: 5474e09e7f9332c4d8269ba09adae788, type: 2}
+    - {fileID: 2100000, guid: 9462477a43df95642a3e26397eb53aeb, type: 2}
+    size: {x: 0.084, y: 0.31, z: 0.084}
+  - id: water
+    label: Spring water
+    price: 0.99
+    meshes:
+    - {fileID: -2109391706233587832, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: 1477947245194847842, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: -5482433532128455862, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    materials:
+    - {fileID: 2100000, guid: a36da575aaa17324990e9d47ad470322, type: 2}
+    - {fileID: 2100000, guid: 3c4242c73ee6f7141830974c720599b2, type: 2}
+    - {fileID: 2100000, guid: 4319ab5c8a651c94eb52abcf6fa906db, type: 2}
+    size: {x: 0.076, y: 0.29, z: 0.076}
+  - id: apple
+    label: Apple
+    price: 0.45
+    meshes:
+    - {fileID: -3065219354097129186, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: -5082287232260184641, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    materials:
+    - {fileID: 2100000, guid: a2a6a8fa22631464390e020c163a7c31, type: 2}
+    - {fileID: 2100000, guid: 8050423ad61103348b4ffd84f36761b7, type: 2}
+    size: {x: 0.08, y: 0.08, z: 0.08}
+  - id: pear
+    label: Green apple
+    price: 0.45
+    meshes:
+    - {fileID: -2773990104863254262, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: 8607259239287311224, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    materials:
+    - {fileID: 2100000, guid: 4eabbce75ce84154a96efba3582fda63, type: 2}
+    - {fileID: 2100000, guid: 8050423ad61103348b4ffd84f36761b7, type: 2}
+    size: {x: 0.078, y: 0.078, z: 0.078}
+  - id: orange
+    label: Orange
+    price: 0.55
+    meshes:
+    - {fileID: 8350951068625842983, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: -8092617902841124620, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    materials:
+    - {fileID: 2100000, guid: 5b0db54a7227d6a42a5af1a7e4520ca2, type: 2}
+    - {fileID: 2100000, guid: 8050423ad61103348b4ffd84f36761b7, type: 2}
+    size: {x: 0.084, y: 0.084, z: 0.084}
+  - id: lemonf
+    label: Lemon
+    price: 0.4
+    meshes:
+    - {fileID: 498220178668785469, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: 8001643269103916043, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    materials:
+    - {fileID: 2100000, guid: 6c4958535c8f13c4292a3326313af7fa, type: 2}
+    - {fileID: 2100000, guid: 8050423ad61103348b4ffd84f36761b7, type: 2}
+    size: {x: 0.068, y: 0.068, z: 0.068}

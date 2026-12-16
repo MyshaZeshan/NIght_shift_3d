@@ -1,0 +1,13 @@
+The recordings in this folder were mixed from these files on opengameart.org.
+Each page listed the licence CC0 (free to use, no credit needed) on 16 December 2026.
+
+https://opengameart.org/content/horror-hit-soundpack-1
+https://opengameart.org/content/100-cc0-sfx-2
+https://opengameart.org/content/various-sound-effects
+https://opengameart.org/content/80-cc0-creature-sfx
+https://opengameart.org/content/ghost
+https://opengameart.org/content/ambient-horror
+https://opengameart.org/content/i-see-you-voice
+https://opengameart.org/content/girly-scream  (offered under several licences, CC0 chosen)
+The spoken lines (files starting with pa_, c_ and g_) were made with the Windows voice Microsoft Zira and then processed.
+Before selling the game, replace them with recordings of a real person or check Microsoft's terms for this voice.

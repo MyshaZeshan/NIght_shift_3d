@@ -1,0 +1,11 @@
+Model Information:
+* title:	Ghost Girl Slendrina
+* source:	https://sketchfab.com/3d-models/ghost-girl-slendrina-75ef988979cf47ce872cc68fab8ba7a0
+* author:	DemonKun (https://sketchfab.com/demonkun222)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Ghost Girl Slendrina" (https://sketchfab.com/3d-models/ghost-girl-slendrina-75ef988979cf47ce872cc68fab8ba7a0) by DemonKun (https://sketchfab.com/demonkun222) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)

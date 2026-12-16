@@ -1,0 +1,1264 @@
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+/// <summary>Runs the story: shopping, blackout, clues, scares, deaths and the ending.</summary>
+public class GameDirector : MonoBehaviour
+{
+    public enum Phase { Title, Shopping, Blackout, Hunt, FinalChase, Ended }
+    public static GameDirector I { get; private set; }
+
+    public const string StaffCode = "0317";   // printed times on the receipt
+    public const string ShutterCode = "1411"; // 14 November, from the poster and the confession
+
+    [Header("Cast")]
+    public PlayerController player;
+    public Monster monster;
+    public GameObject cashier;
+    public Transform cashierHead;
+    public ProductCatalog catalog;
+    public ReflectionProbe probe;
+    public UnityEngine.Rendering.Volume look;
+
+    [Header("Store")]
+    public Transform shutter;
+    public Collider shutterCollider;
+    public float shutterOpenY = 4.35f;
+    public float shutterClosedY = 1.4f;
+    public Light[] mainLights;
+    public Renderer[] tubes;
+    public Material tubeOn, tubeOff;
+    public Light[] emergencyLights;
+    public GameObject showInDark, showAfterReveal, showAfterPower;
+    public Interactable torchItem;
+    public ReceiptPaper receiptPaper;
+    public GameObject[] powered;
+    public Door coldDoor, officeDoor;
+    public Transform radioPoint, coldDoorOutside;
+
+    [Header("CCTV and ending")]
+    public Camera cctvCamera;
+    public Transform cctvApparition;
+    public Camera carCamera, mirrorCamera;
+    public GameObject carPassenger;
+    public Light carLight;
+
+    public Phase Now { get; private set; } = Phase.Title;
+    public bool HasKey { get; private set; }
+    public bool HasFuse { get; private set; }
+    public bool PowerOn { get; private set; }
+    public int Deaths { get; private set; }
+
+    readonly HashSet<string> done = new HashSet<string>();
+    Dictionary<string, Interactable> byId;
+    int itemsLeft = 3;
+    GameObject basketPile;
+    bool dying;
+    AudioSource hum, radio, heart, drone;
+    Vector3 checkpoint;
+    float checkpointYaw;
+
+    void Awake()
+    {
+        I = this;
+        QualitySettings.vSyncCount = 1; // no need to run hotter than the screen can show
+        Time.timeScale = 1f;
+        AudioListener.pause = false;
+        showInDark.SetActive(false);
+        showAfterReveal.SetActive(false);
+        showAfterPower.SetActive(false);
+        SetShutter(shutterOpenY);
+        foreach (var l in emergencyLights) l.enabled = false;
+        cctvCamera.enabled = carCamera.enabled = mirrorCamera.enabled = false;
+        carPassenger.SetActive(false);
+        carLight.enabled = false;
+        // The stack of baskets by the door can be picked from.
+        basketPile = GameObject.Find("Basket pile");
+        if (basketPile != null)
+        {
+            var take = basketPile.AddComponent<Interactable>();
+            take.id = "basket";
+            take.prompt = "Take a basket";
+        }
+        byId = new Dictionary<string, Interactable>();
+        foreach (var i in FindObjectsByType<Interactable>(FindObjectsInactive.Include)) byId[i.id] = i;
+        // A private copy, so changing brightness never edits the saved asset.
+        look.profile.TryGet(out exposure);
+        baseExposure = exposure.postExposure.value;
+        SetMainPower(true);
+    }
+
+    UnityEngine.Rendering.Universal.ColorAdjustments exposure;
+    float baseExposure;
+
+    public void ApplySettings()
+    {
+        if (exposure != null) exposure.postExposure.Override(baseExposure + Mathf.Lerp(-1f, 1.6f, GameMenu.Bright));
+    }
+
+    IEnumerator Start()
+    {
+        player.Frozen = true;
+        Cursor.lockState = CursorLockMode.Locked;
+        Cursor.visible = false;
+        hum = Sfx.Loop("hum", transform, 0.12f, false);
+        radio = Sfx.Loop("radio", radioPoint, 0.3f, true, 22f);
+        heart = Sfx.Loop("heart", transform, 0f, false);
+        drone = Sfx.Loop("drone", transform, 0f, false);
+
+        player.carry.ShowBasket(false);
+        ApplySettings();
+        probe.RenderProbe();
+        HUD.I.Fade(0f, 1.5f);
+        player.Teleport(new Vector3(3.2f, 0, -6.2f), 14f);
+        GameMenu.I.OpenTitle(Begin);
+        yield break;
+    }
+
+    public void Begin()
+    {
+        if (Now != Phase.Title) return;
+        Now = Phase.Shopping;
+        HUD.I.Centre("");
+        HUD.I.Fade(1f, 0f);
+        HUD.I.Fade(0f, 2.5f);
+        player.Teleport(new Vector3(4.5f, 0, -5f), 0f);
+        player.Frozen = false;
+        HUD.I.Say("14 November 2026, 11:52 p.m. They close at midnight. Three things, then home.", 6f);
+        Objective("Take a basket.\n<size=26>They are just inside the door, on the left</size>", "basket");
+    }
+
+    void TakeBasket()
+    {
+        done.Add("basket");
+        // The top one leaves the stack.
+        Transform top = null;
+        foreach (Transform b in basketPile.transform.parent)
+            if (b.name == "Basket" && (top == null || b.position.y > top.position.y)) top = b;
+        if (top != null) top.gameObject.SetActive(false);
+        player.carry.ShowBasket(true);
+        Sfx.Flat("pickup", 0.7f);
+        ShowShoppingList();
+        StartCoroutine(After(6f, () => { if (Now == Phase.Shopping) Announce("pa_welcome", "Good evening, shoppers. Corner Mart will be closing in eight minutes. Please take your items to the checkout.", 9f); }));
+    }
+
+    /// <summary>The store speakers: a chime, a voice, and the music turned down under it.</summary>
+    void Announce(string clip, string words, float seconds)
+    {
+        Sfx.Flat(clip, 0.75f);
+        HUD.I.Say("<i>Store speakers: \"" + words + "\"</i>", seconds);
+        StartCoroutine(Duck(seconds));
+    }
+
+    IEnumerator Duck(float seconds)
+    {
+        radio.volume = 0.06f;
+        yield return new WaitForSeconds(seconds);
+        radio.volume = 0.3f;
+    }
+
+    void Update()
+    {
+        if (Now != Phase.Hunt && Now != Phase.FinalChase) return;
+        float d = Vector3.Distance(player.transform.position, monster.transform.position);
+        bool chased = monster.Now == Monster.State.Chase;
+        float fear = chased ? 1f : monster.Now == Monster.State.Dormant ? 0.15f : Mathf.InverseLerp(13f, 3f, d);
+        heart.volume = Mathf.MoveTowards(heart.volume, fear * 0.8f, Time.deltaTime);
+        heart.pitch = Mathf.Lerp(1f, 1.9f, fear);
+
+        // The live feed only renders while the player is close enough to look at it.
+        cctvCamera.enabled = done.Contains("key") && player.transform.position.z > 13f;
+
+        if (Now == Phase.FinalChase && player.transform.position.z < -1.4f) StartCoroutine(Ending());
+    }
+
+    public bool ShopFloor(Vector3 p) { return p.z > 0f && p.z < 16f; }
+
+    // =====================================================================
+    //  Interaction
+    // =====================================================================
+    public string PromptFor(Interactable i)
+    {
+        bool dark = Now == Phase.Hunt || Now == Phase.FinalChase;
+        switch (i.id)
+        {
+            case "goal_milk": case "goal_bread": case "goal_battery": case "goal_exit": return null;
+            case "battery": return dark ? "E   " + i.prompt : null;
+            case "basket": return Now == Phase.Shopping && !done.Contains("basket") ? "E   " + i.prompt : null;
+            case "stock":
+                if (!i.Stock.HasAim || !(Now == Phase.Shopping || dark)) return null;
+                if (Now == Phase.Shopping && !done.Contains("basket")) return "Take a basket first.  They are by the door";
+                if (Now == Phase.Shopping && player.carry.Full) return "Your basket is full";
+                var item = i.Stock.Aimed;
+                return "E   " + (dark ? "Pick up " : "") + item.label + (dark ? "  (click to throw)" : "   <color=#e8b45a>$" + item.price.ToString("0.00") + "</color>");
+            case "checkout":
+                if (Now != Phase.Shopping) return null;
+                return itemsLeft > 0 ? "Finish your shopping first" : "E   " + i.prompt;
+            case "door_staff":
+                return i.door.IsOpen ? null : dark ? "E   Use keypad" : "Staff only";
+            case "door_cctv":
+                return i.door.IsOpen ? null : dark && HasKey ? "E   Unlock" : "Locked.  SECURITY";
+            case "door_cold":
+                return i.door.IsOpen ? null : "Locked.  COLD ROOM, released from Security";
+            case "door_office":
+                return i.door.IsOpen ? null : PowerOn ? "E   Open the manager's office" : "Magnetic lock. No power.";
+            case "fusebox":
+                if (!dark || PowerOn) return null;
+                return HasFuse ? "E   Fit the fuse" : "A fuse is missing";
+            case "shutterpad":
+                if (Now == Phase.FinalChase || Now == Phase.Title) return null;
+                if (!dark) return Now == Phase.Blackout ? "Dead. No power." : null;
+                return PowerOn ? "E   Enter the shutter code" : "Shutter control. No power.";
+            case "receipt":
+                return done.Contains("receipt") || !done.Contains("printed") ? null : "E   " + i.prompt;
+            case "can":
+                return "E   Put it back on the shelf";
+            case "hide":
+                return dark ? "E   Hide" : null;
+            default:
+                return done.Contains(i.id) ? null : "E   " + i.prompt;
+        }
+    }
+
+    public void Use(Interactable i)
+    {
+        string p = PromptFor(i);
+        if (p == null) return;
+        if (!p.StartsWith("E ")) { Sfx.Flat("click", 0.4f, 0.7f); return; }
+
+        switch (i.id)
+        {
+            case "basket": TakeBasket(); break;
+            case "stock": TakeProduct(i.Stock); break;
+            case "checkout":
+                i.gameObject.SetActive(false); // otherwise its trigger would cover the receipt later
+                StartCoroutine(Checkout());
+                break;
+            case "torch": StartCoroutine(TakeTorch(i)); break;
+            case "receipt":
+                Once(i, false);
+                HUD.I.ShowNote("CORNER MART",
+                    "    THANK YOU FOR STAYING\n\n      <b>14 NOVEMBER 1989</b>\n\n" +
+                    "MILK ............... 03:17\nBREAD .............. 03:17\nBATTERIES .......... 03:17\n" +
+                    "YOU ................ 03:17\n\nTOTAL .............. 03:17\n\n\nScratched below,\nwith a fingernail:\n\n" +
+                    "<b>THEY NEVER CHANGED THE\nSTAFF ROOM LOCK</b>",
+                    true, () => StartCoroutine(BehindTheTill()), "receipt");
+                break;
+            case "order":
+                Once(i, false);
+                HUD.I.ShowNote("Delivery order, 1989", "", true, () =>
+                {
+                    HUD.I.Say("14 November 1989. That's today's date, thirty-seven years ago... and the ink is still wet.", 6.5f);
+                    Sfx.At("g_stay", player.Eye - player.cam.transform.forward * 0.8f, 1f);
+                    AfterCounter();
+                }, "order");
+                break;
+            case "can": StartCoroutine(PutBack(i)); break;
+            case "door_staff":
+                HUD.I.Keypad("STAFF ROOM", StaffCode, () =>
+                {
+                    i.door.Set(true);
+                    Checkpoint();
+                    Objective("Search the staff room for a key", "key");
+                });
+                break;
+            case "poster":
+                Once(i, false);
+                HUD.I.ShowNote("DENISE PRUITT, 24",
+                    "Night cashier, Corner Mart\n\nLast seen at work on <b>14 November 1989</b>.\nShe did not clock out.\n\n" +
+                    "The photograph is thirty-seven years old.\n" +
+                    "It is the woman who was about to serve you.", true, null, "poster");
+                break;
+            case "key":
+                Once(i, true);
+                HasKey = true;
+                Sfx.Flat("pickup");
+                HUD.I.Say("A key. The tag says SECURITY.");
+                Objective("Unlock the security room", "door_cctv");
+                Checkpoint();
+                StartCoroutine(After(2.5f, () => { Sfx.Flat("g_mine", 1f); HUD.I.Say("<i>that is mine</i>", 2.5f); }));
+                break;
+            case "door_cctv":
+                i.door.Set(true);
+                Checkpoint();
+                Objective("Watch the security tape", "monitor");
+                break;
+            case "monitor": StartCoroutine(WatchTape(i)); break;
+            case "fuse": StartCoroutine(TakeFuse(i)); break;
+            case "fusebox": StartCoroutine(FitFuse()); break;
+            case "door_office":
+                i.door.Set(true);
+                Checkpoint();
+                Objective("Search the manager's desk", "confession");
+                break;
+            case "confession":
+                Once(i, false);
+                HUD.I.ShowNote("To whoever is still inside",
+                    "Denise found out about the money. I only wanted to frighten her.\n\n" +
+                    "I put her in the cold room and I turned the key and I went home. She hit that door until 03:17. " +
+                    "I know because I listened to the tape.\n\n" +
+                    "She still works here. She still tries to close up.\n\n" +
+                    "I set the shutter to <b>the night I left her. Day, then month.</b> " +
+                    "I thought if I had to type it every evening it would count as being sorry.\n\nIt does not.",
+                    true, () =>
+                    {
+                        Objective("Open the front shutter.\n<size=26>The code is the night she was left: day, then month</size>", "shutterpad");
+                        Checkpoint();
+                        Sfx.Flat("g_know", 1f);
+                        HUD.I.Say("<i>now you know</i>", 3f);
+                    });
+                break;
+            case "shutterpad": HUD.I.Keypad("FRONT SHUTTER     DD MM", ShutterCode, () => StartCoroutine(FinalChase())); break;
+            case "hide": TryHide(i); break;
+            case "battery":
+                i.gameObject.SetActive(false);
+                player.AddBattery(45f);
+                Sfx.Flat("pickup");
+                break;
+        }
+    }
+
+    void Once(Interactable i, bool removeObject)
+    {
+        done.Add(i.id);
+        if (removeObject) i.gameObject.SetActive(false);
+    }
+
+    /// <summary>Shows a goal, with a marker in the world on the thing it is about.</summary>
+    void Objective(string s, string at = null) { HUD.I.Objective(s, at != null && byId.TryGetValue(at, out var i) ? i : null); }
+    void Checkpoint() { checkpoint = player.transform.position; checkpointYaw = player.transform.eulerAngles.y; }
+    IEnumerator After(float s, System.Action a) { yield return new WaitForSeconds(s); a(); }
+
+    // =====================================================================
+    //  Act 1: shopping
+    // =====================================================================
+    void ShowShoppingList()
+    {
+        string Line(string id, string label) => done.Contains(id) ? "<color=#8a8478>" + label + "   done</color>" : label;
+        string next = !done.Contains("milk") ? "goal_milk" : !done.Contains("bread") ? "goal_bread" : "goal_battery";
+        HUD.I.Objective(Line("milk", "Milk  -  fridges, aisle 1") + "\n" + Line("bread", "Bread  -  aisle 4") + "\n" + Line("battery", "Batteries  -  aisle 5") +
+                        (player.carry.Count > 0 ? "\n<size=25>Basket  " + player.carry.Count + "/" + Carry.BasketSize + "     $" + player.carry.Total.ToString("0.00") + "</size>" : ""),
+                        byId[next], "SHOPPING LIST");
+    }
+
+    void TakeProduct(ShelfStock shelf)
+    {
+        string id = shelf.Aimed.id;
+        int n = shelf.Take();
+        Sfx.Flat("pickup", 0.6f);
+        if (Now != Phase.Shopping) { player.carry.Hold(n); return; }
+        player.carry.AddToBasket(n);
+        if (id == "milkg") id = "milk";
+        if ((id == "milk" || id == "bread" || id == "battery") && done.Add(id)) ShoppingStep();
+        else if (itemsLeft > 0) ShowShoppingList();
+    }
+
+    void ShoppingStep()
+    {
+        itemsLeft--;
+        ShowShoppingList();
+        if (itemsLeft == 2) StartCoroutine(RadioGlitch());
+        else if (itemsLeft == 1)
+        {
+            DropCan(player.transform.position - player.transform.forward * 3f);
+            HUD.I.Say("...Hello?", 2.5f);
+        }
+        else if (itemsLeft == 0)
+        {
+            StartCoroutine(FlickerRoom(0.8f));
+            StartCoroutine(StareAtPlayer());
+            Objective("Pay at the checkout", "checkout");
+            HUD.I.Say("That's everything. The cashier hasn't looked up once since I came in.", 5f);
+            StartCoroutine(After(5.5f, () => { if (Now == Phase.Shopping) Announce("pa_closing", "Attention, shoppers. The store is now closing. Please make your way to the checkout.", 8f); }));
+        }
+    }
+
+    /// <summary>If the player is lost in the dark, help more and more.</summary>
+    IEnumerator TorchHint(int aisle)
+    {
+        yield return new WaitForSeconds(25f);
+        if (!player.HasTorch) HUD.I.Say("Something is beeping. One of the aisles.", 5f);
+        yield return new WaitForSeconds(25f);
+        if (!player.HasTorch) { HUD.I.Say("It's coming from aisle " + (aisle + 1) + ".", 5f); Objective("Find the torch in aisle " + (aisle + 1)); }
+        yield return new WaitForSeconds(25f);
+        if (!player.HasTorch) Objective("Find the torch in aisle " + (aisle + 1), "torch");
+    }
+
+    IEnumerator RadioGlitch()
+    {
+        yield return new WaitForSeconds(1.5f);
+        Sfx.At("static", radioPoint.position, 0.8f);
+        for (float t = 0; t < 1.6f; t += Time.deltaTime) { radio.pitch = Mathf.Lerp(1f, 0.45f, t / 1.6f); yield return null; }
+        Announce("pa_nobody", "Shoppers, the store is now closing. Nobody is leaving.", 7f);
+        yield return new WaitForSeconds(7f);
+        radio.pitch = 0.94f;
+    }
+
+    IEnumerator StareAtPlayer()
+    {
+        while (Now == Phase.Shopping)
+        {
+            var d = player.Eye - cashierHead.position;
+            cashierHead.rotation = Quaternion.Slerp(cashierHead.rotation, Quaternion.LookRotation(d), Time.deltaTime * 3f);
+            yield return null;
+        }
+    }
+
+    void DropCan(Vector3 near)
+    {
+        near.x = Mathf.Clamp(near.x, 1.5f, 22.5f);
+        near.z = Mathf.Clamp(near.z, 1.5f, 15f);
+        for (int n = 0; n < 3; n++)
+            player.carry.Loose(catalog.IndexOf(n == 1 ? "beans" : "soup"), near + new Vector3(Random.Range(-0.3f, 0.3f), 2.1f, Random.Range(-0.3f, 0.3f)));
+        StartCoroutine(After(0.6f, () => { Sfx.At("clatter", near, 1f); Monster.Hear(near, 12f); }));
+    }
+
+    // =====================================================================
+    //  Act 2: checkout and blackout
+    // =====================================================================
+    IEnumerator Checkout()
+    {
+        Now = Phase.Blackout;
+        player.Frozen = true;
+        Objective("");
+        HUD.I.Say("\"Did you find everything you were looking for?\"", 3f);
+        Sfx.At("c_find", cashierHead.position, 1f, 1f, 30f);
+        yield return StepUpToCounter();
+
+        // Hand the shopping over.
+        var basket = player.carry.PutDown(new Vector3(14.25f, 1.03f, 3.5f));
+        yield return new WaitForSeconds(1.1f);
+
+        for (int i = 0; i < 3; i++) { Sfx.Flat("beep", 0.5f); yield return new WaitForSeconds(0.3f); }
+        radio.Stop();
+        hum.Stop();
+
+        yield return ClosingTime();
+        Destroy(basket);
+        yield return new WaitForSeconds(0.5f);
+        HUD.I.Say("<i>We're closed.</i>", 2.5f);
+        Sfx.At("g_closed", player.Eye - player.transform.forward * 0.7f, 1f);
+        yield return new WaitForSeconds(2.2f);
+
+        // One night light comes on. It is the only light in the store until the torch is found.
+        int aisle = HideTorch();
+        showInDark.SetActive(true);
+        RenderSettings.ambientLight = new Color(0.03f, 0.027f, 0.023f);
+        Sfx.Flat("click", 0.6f, 0.6f);
+        probe.RenderProbe();
+        drone.volume = 0.45f;
+        yield return new WaitForSeconds(1f);
+        player.Frozen = false;
+        HUD.I.Say("Hello? ...I can't see a thing. They must sell torches here.", 5f);
+        Objective("Find a torch.\n<size=26>It is somewhere in the aisles. Look for a red blink</size>");
+        StartCoroutine(TorchBlink());
+        StartCoroutine(TorchHint(aisle));
+    }
+
+    static readonly float[] AisleX = { 2.3f, 6.2f, 10.2f, 14.2f, 18.2f, 22.2f };
+
+    /// <summary>Drops the torch on the floor of a random aisle and returns which one, counting from zero.</summary>
+    int HideTorch()
+    {
+        int aisle = Random.Range(0, AisleX.Length);
+        torchItem.transform.SetPositionAndRotation(
+            new Vector3(AisleX[aisle] + (Random.value < 0.5f ? -0.8f : 0.8f), 0.05f, Random.Range(7.6f, 12.8f)),
+            Quaternion.Euler(0f, Random.Range(0f, 360f), 0f));
+        return aisle;
+    }
+
+    IEnumerator TorchBlink()
+    {
+        var glow = torchItem.GetComponentInChildren<Light>(true);
+        float full = glow.intensity;
+        while (!player.HasTorch)
+        {
+            glow.intensity = full;
+            Sfx.At("beep", torchItem.transform.position, 0.12f, 1.7f, 9f);
+            yield return new WaitForSeconds(0.35f);
+            glow.intensity = 0f;
+            yield return new WaitForSeconds(1.15f);
+        }
+    }
+
+    /// <summary>Brings the player in front of the till, facing the cashier.</summary>
+    IEnumerator StepUpToCounter()
+    {
+        var cam = player.cam.transform;
+        Vector3 from = player.transform.position, to = new Vector3(15f, 0f, 4.75f);
+        float yaw = player.transform.eulerAngles.y;
+        var look = cam.localRotation;
+        if (from.z < 3.95f)
+        {
+            // Behind or beside the counter: cut, rather than slide through it.
+            HUD.I.Fade(1f, 0.25f);
+            yield return new WaitForSeconds(0.3f);
+            player.Teleport(to, 180f);
+            HUD.I.Fade(0f, 0.35f);
+            yield return new WaitForSeconds(0.35f);
+            yield break;
+        }
+        for (float t = 0f; t < 1f; t += Time.deltaTime / 0.9f)
+        {
+            float e = Mathf.SmoothStep(0f, 1f, t);
+            player.Teleport(Vector3.Lerp(from, to, e), Mathf.LerpAngle(yaw, 180f, e));
+            cam.localRotation = Quaternion.Slerp(look, Quaternion.identity, e);
+            yield return null;
+        }
+        player.Teleport(to, 180f);
+    }
+
+    /// <summary>Two seconds of flicker: the cashier looks up, is gone, the shutter drops, and the power dies.</summary>
+    IEnumerator ClosingTime()
+    {
+        const float length = 2f;
+        var human = cashier.transform;
+        human.rotation = Quaternion.LookRotation(new Vector3(player.transform.position.x - human.position.x, 0f, player.transform.position.z - human.position.z));
+        Sfx.Flat("static", 0.5f);
+        float began = Time.time, age = 0f;
+        bool closing = false;
+        for (int n = 0; age < length; n++)
+        {
+            SetMainPower(false);
+            Sfx.Flat("click", 0.4f, Random.Range(0.6f, 1.2f));
+            drone.volume = age / length * 0.7f;
+            cashierHead.localRotation = Quaternion.Euler(Mathf.Lerp(26f, -6f, age / 0.6f), 0f, age * 18f);
+            bool vanish = cashier.activeSelf && age > 0.9f;
+            if (vanish) cashier.SetActive(false);
+            yield return new WaitForSeconds(vanish ? 0.2f : Random.Range(0.04f, 0.1f));
+            SetMainPower(true, n % 2 == 1 || vanish); // every other flash is weak and amber
+            yield return new WaitForSeconds(vanish ? 0.24f : Random.Range(0.06f, 0.14f));
+            age = Time.time - began;
+            if (!closing && age > 1.3f) { closing = true; StartCoroutine(DropShutter()); }
+        }
+        cashier.SetActive(false);
+        SetMainPower(false);
+        RenderSettings.ambientLight = Color.black;
+        Sfx.Flat("slam", 0.8f, 0.5f);
+    }
+
+    IEnumerator DropShutter()
+    {
+        yield return MoveShutter(shutterClosedY, 0.35f);
+        Sfx.Flat("slam", 1f);
+        yield return Shake(0.25f, 0.05f);
+    }
+
+    IEnumerator TakeTorch(Interactable i)
+    {
+        Once(i, true);
+        player.GiveTorch();
+        showAfterReveal.SetActive(true);
+        Now = Phase.Hunt;
+        Checkpoint();
+        Objective("");
+        yield return new WaitForSeconds(0.9f);
+        HUD.I.Say("That's better. ...Where did the cashier go?", 4f);
+        yield return new WaitForSeconds(2.5f);
+        if (!done.Contains("receipt")) Objective("Look around the store");
+        StartCoroutine(Explore());
+    }
+
+    // =====================================================================
+    //  Exploring: nothing is there, but things happen
+    // =====================================================================
+    /// <summary>True until the story moves on to the part where something is really in the store.</summary>
+    bool Alone => Now == Phase.Hunt && !dying && !monster.Visible && !done.Contains("monitor");
+    bool Busy => player.Frozen || player.Hidden || HUD.I.NoteOpen || HUD.I.PadOpen || GameMenu.I.Open || !ShopFloor(player.transform.position);
+
+    IEnumerator Explore()
+    {
+        // Quiet first, counted only while the player is walking the shop floor.
+        for (float wait = 5f; wait > 0f && Alone; wait -= Busy ? 0f : Time.deltaTime) yield return null;
+        if (!Alone) yield break;
+        yield return CansFall();
+
+        // While the cans are being put back, the till wakes up.
+        for (float wait = 45f; wait > 0f && cansBack < 3 && Alone; wait -= Busy ? 0f : Time.deltaTime) yield return null;
+        yield return TillPrints();
+    }
+
+    class FallenCan { public Interactable thing; public Vector3 home; public Quaternion facing; }
+    readonly List<FallenCan> cans = new List<FallenCan>();
+    int cansBack, cansTotal;
+    bool printing;
+
+    /// <summary>Tins come off a shelf in aisle 2, at the end furthest from the player. They can be put back.</summary>
+    IEnumerator CansFall()
+    {
+        // Find the tins that stand at hand height on either side of the aisle.
+        var found = new List<(ShelfStock shelf, int index, Vector3 at)>();
+        foreach (var s in FindObjectsByType<ShelfStock>(FindObjectsInactive.Exclude))
+        {
+            if (Mathf.Abs(s.GetComponent<Collider>().bounds.center.x - AisleX[1]) > 2.2f) continue;
+            for (int i = 0; i < s.items.Count; i++)
+            {
+                var it = s.items[i];
+                string id = catalog.products[it.product].id;
+                if (it.taken || id != "soup" && id != "beans" && id != "corn" || it.bounds.min.y < 0.5f || it.bounds.min.y > 1.2f) continue;
+                found.Add((s, i, it.bounds.center));
+            }
+        }
+        if (found.Count == 0) yield break;
+        float far = player.transform.position.z < 10f ? 11.5f : 8.5f;
+        found.Sort((a, b) => Mathf.Abs(a.at.z - far).CompareTo(Mathf.Abs(b.at.z - far)));
+        var first = found[0];
+        found.RemoveAll(x => x.shelf != first.shelf);
+        found.Sort((a, b) => (a.at - first.at).sqrMagnitude.CompareTo((b.at - first.at).sqrMagnitude));
+
+        float edge = first.shelf.GetComponent<Collider>().bounds.center.x < AisleX[1] ? 1f : -1f;
+        Sfx.At("creak", first.at, 1f, 0.7f, 30f);
+        yield return new WaitForSeconds(0.9f);
+        cansTotal = Mathf.Min(6, found.Count);
+        for (int n = 0; n < cansTotal; n++)
+        {
+            var (shelf, index, _) = found[n];
+            var was = shelf.items[index].bounds;
+            int product = shelf.TakeItem(index);
+            var block = shelf.GetComponent<Collider>().bounds;
+            var at = new Vector3(edge > 0f ? block.max.x + 0.1f : block.min.x - 0.1f, was.min.y + 0.02f, was.center.z);
+            var go = player.carry.Loose(product, at, true);
+            var body = go.GetComponent<Rigidbody>();
+            body.linearVelocity = new Vector3(edge * Random.Range(0.5f, 1.3f), Random.Range(0f, 0.5f), Random.Range(-0.5f, 0.5f));
+            body.angularVelocity = Random.insideUnitSphere * 7f;
+            body.angularDamping = 3f;
+            cans.Add(new FallenCan { thing = go.AddComponent<Interactable>(), home = new Vector3(was.center.x, was.min.y, was.center.z), facing = Quaternion.Euler(0f, edge * 90f, 0f) });
+            StartCoroutine(After(0.45f, () => Sfx.At("clatter", at, 1f, Random.Range(0.8f, 1.3f), 32f)));
+            yield return new WaitForSeconds(Mathf.Lerp(0.45f, 0.12f, n / 4f));
+        }
+        HUD.I.Say("Something just fell. Aisle 2.", 4f);
+        yield return new WaitForSeconds(2f);
+
+        // Once they lie still they can be picked up, with room around each one so it is easy to aim at.
+        foreach (var c in cans)
+        {
+            c.thing.id = "can";
+            c.thing.gameObject.layer = 0;
+            c.thing.GetComponent<Rigidbody>().isKinematic = true;
+            var box = c.thing.GetComponent<BoxCollider>();
+            box.isTrigger = true;
+            box.size = Vector3.one * 0.26f;
+        }
+        CounterGoal();
+    }
+
+    IEnumerator PutBack(Interactable i)
+    {
+        var can = cans.Find(c => c.thing == i);
+        if (can == null) yield break;
+        cans.Remove(can);
+        cansBack++;
+        i.GetComponent<Collider>().enabled = false;
+        Sfx.Flat("pickup", 0.5f);
+        CounterGoal();
+        var t = i.transform;
+        Vector3 from = t.position;
+        var turn = t.rotation;
+        for (float k = 0f; k < 1f; k += Time.deltaTime / 0.55f)
+        {
+            float e = Mathf.SmoothStep(0f, 1f, k);
+            t.SetPositionAndRotation(Vector3.Lerp(from, can.home, e) + Vector3.up * 0.18f * Mathf.Sin(e * Mathf.PI), Quaternion.Slerp(turn, can.facing, e));
+            yield return null;
+        }
+        t.SetPositionAndRotation(can.home, can.facing);
+        Sfx.At("clatter", can.home, 0.25f, 1.5f);
+    }
+
+    /// <summary>The goal while there are tins on the floor, a till printing, or both.</summary>
+    void CounterGoal()
+    {
+        if (done.Contains("receipt")) return;
+        string tidy = cans.Count > 0 ? "Put the cans back    " + cansBack + " of " + cansTotal : "";
+        if (!printing) { HUD.I.Objective(tidy != "" ? tidy : "Look around the store", cans.Count > 0 ? Nearest() : null); return; }
+        bool go = cans.Count == 0 || player.transform.position.z < 6f;
+        HUD.I.Objective(cans.Count == 0 ? "Something is printing at the checkout" : tidy + "\nSomething is printing at the checkout", go ? byId["receipt"] : Nearest());
+    }
+
+    Interactable Nearest()
+    {
+        Interactable best = null;
+        foreach (var c in cans)
+            if (best == null || (c.thing.transform.position - player.transform.position).sqrMagnitude < (best.transform.position - player.transform.position).sqrMagnitude) best = c.thing;
+        return best;
+    }
+
+    /// <summary>With no power and nobody there, the till rings and starts to print. It only stops when the player is standing at it.</summary>
+    IEnumerator TillPrints()
+    {
+        var till = new Vector3(15.42f, 1.15f, 3.4f);
+        Sfx.At("till", till, 1f, 0.9f, 40f);
+        yield return new WaitForSeconds(1.3f);
+        var sound = Sfx.Loop("printer", receiptPaper.transform, 1f, true, 34f);
+        printing = true;
+        CounterGoal();
+        HUD.I.Say(cans.Count > 0 ? "That's the till. There's no power... who's using it?" : "The till is printing. There's no power.", 5f);
+
+        float paper = 0f, next = 0f;
+        for (float t = 0f; ; t += Time.deltaTime)
+        {
+            if (t > next)
+            {
+                // One line at a time, in step with the sound.
+                next += 0.3f;
+                paper = Mathf.Min(paper + 0.032f, ReceiptPaper.Longest);
+                receiptPaper.Show(paper);
+                CounterGoal();
+            }
+            var away = player.transform.position - till; away.y = 0f;
+            if (paper > 0.6f && away.magnitude < 2.6f) break;
+            yield return null;
+        }
+        Destroy(sound.gameObject);
+        Sfx.At("click", till, 1f, 0.5f);
+        player.FlickerTorch(0.4f);
+        yield return new WaitForSeconds(0.5f);
+        done.Add("printed");
+        if (!done.Contains("receipt")) Objective("Read the receipt", "receipt");
+    }
+
+    /// <summary>The receipt comes down, and she is standing on the other side of the counter. Then she is not.</summary>
+    IEnumerator BehindTheTill()
+    {
+        player.Frozen = true;
+        Objective("");
+        float droneWas = drone.volume;
+        drone.volume = 0f;
+
+        // The torch goes out for a moment. That is when she arrives.
+        player.TorchCut = true;
+        Sfx.Flat("click", 0.5f, 0.7f);
+        yield return new WaitForSeconds(0.7f);
+        var me = player.transform.position;
+        var spot = me.z > 3.9f ? new Vector3(Mathf.Clamp(me.x, 13f, 17.5f), 0f, 2.35f) : me + Flat(player.transform.forward).normalized * 1.9f;
+        var toHer = Flat(spot - me).normalized;
+        monster.Appear(spot, me);
+        monster.transform.SetPositionAndRotation(spot, Quaternion.LookRotation(-toHer));
+        player.Teleport(me, Quaternion.LookRotation(toHer).eulerAngles.y);
+        monster.faceLight.transform.position = spot - toHer * 0.75f + Vector3.up * 1.35f;
+        Sfx.At("breath", spot + Vector3.up * 1.6f, 1f);
+        yield return new WaitForSeconds(0.6f);
+
+        // She only stands there, watching.
+        player.TorchCut = false;
+        monster.faceLight.intensity = 0.35f;
+        Sfx.Flat("appear", 0.9f);
+        yield return new WaitForSeconds(1.3f);
+        for (int n = 0; n < 4; n++)
+        {
+            player.TorchCut = n % 2 == 0;
+            monster.faceLight.intensity = player.TorchCut ? 0f : 0.35f;
+            Sfx.Flat("click", 0.3f);
+            yield return new WaitForSeconds(0.07f);
+        }
+
+        // And then she is across the counter.
+        yield return JumpScare(0.8f, 0.25f);
+        player.TorchCut = true;
+        monster.Vanish();
+        HUD.I.Splash(0f, 0f);
+        yield return new WaitForSeconds(0.9f);
+
+        // Nobody there.
+        player.TorchCut = false;
+        player.FlickerTorch(0.8f);
+        drone.volume = droneWas;
+        player.Frozen = false;
+        yield return new WaitForSeconds(1.2f);
+        Sfx.At("iseeyou", spot + Vector3.up * 1.5f, 1f);
+        HUD.I.Say("...She was right there. And that receipt said 1989. It's 2026.", 5.5f);
+        AfterCounter();
+    }
+
+    static Vector3 Flat(Vector3 v) { v.y = 0f; return v; }
+
+    /// <summary>Both papers at the till matter: the receipt has the code, and the order shows what is wrong with this place.</summary>
+    void AfterCounter()
+    {
+        if (!done.Contains("receipt")) { if (done.Contains("printed")) Objective("Read the receipt", "receipt"); else CounterGoal(); }
+        else if (!done.Contains("order")) Objective("There is another paper beside the till", "order");
+        else Objective("Get into the staff room.\n<size=26>The receipt has the code</size>", "door_staff");
+    }
+
+    /// <summary>A scrape, and then the shelf beside you throws its things on the floor one after another.</summary>
+    IEnumerator ShelfEmpties()
+    {
+        var ahead = player.cam.transform.forward; ahead.y = 0f;
+        var point = player.transform.position + ahead.normalized * 2.2f + Vector3.up * 1.3f;
+        ShelfStock shelf = null;
+        float best = 2.6f;
+        foreach (var s in FindObjectsByType<ShelfStock>(FindObjectsInactive.Exclude))
+        {
+            var b = s.GetComponent<Collider>().bounds;
+            float d = Mathf.Sqrt(b.SqrDistance(point));
+            if (b.size.z > 5f && d < best) { best = d; shelf = s; } // long shelves only
+        }
+        if (shelf == null) { DropCan(player.transform.position - player.transform.forward * 2.5f); yield break; }
+
+        var block = shelf.GetComponent<Collider>().bounds;
+        float side = player.transform.position.x > block.center.x ? 1f : -1f;
+        point = block.ClosestPoint(point);
+        Sfx.At("creak", point, 0.9f, 0.7f);
+        yield return new WaitForSeconds(1.5f);
+        for (int n = 0; n < 9; n++)
+        {
+            int product = shelf.TakeNear(point, 1.1f, out var was);
+            if (product < 0) break;
+            var at = new Vector3(side > 0f ? block.max.x + 0.16f : block.min.x - 0.16f, was.min.y + 0.03f, was.center.z);
+            var body = player.carry.Loose(product, at).GetComponent<Rigidbody>();
+            body.linearVelocity = new Vector3(side * Random.Range(0.8f, 2.4f), Random.Range(0f, 0.8f), Random.Range(-0.5f, 0.5f));
+            body.angularVelocity = Random.insideUnitSphere * 8f;
+            StartCoroutine(After(0.5f, () => Sfx.At("clatter", at, 0.7f, Random.Range(0.8f, 1.3f))));
+            yield return new WaitForSeconds(Mathf.Lerp(0.5f, 0.07f, n / 5f));
+        }
+    }
+
+    IEnumerator RadioVoice()
+    {
+        radio.pitch = 0.5f;
+        radio.Play();
+        yield return new WaitForSeconds(3.5f);
+        radio.Stop();
+        Sfx.At("static", radioPoint.position, 0.7f);
+        Announce("pa_last", "Would the last customer please come to the checkout.", 5f);
+    }
+
+    // =====================================================================
+    //  Act 3: clues
+    // =====================================================================
+    /// <summary>Something waits behind the player. It goes off when they turn round, or never.</summary>
+    IEnumerator BehindYou(Vector3 spot)
+    {
+        yield return new WaitForSeconds(0.4f);
+        monster.Appear(spot, player.transform.position);
+        float t = 0f;
+        while (t < 14f)
+        {
+            t += Time.deltaTime;
+            if (dying || Now != Phase.Hunt) yield break;
+            var v = player.cam.WorldToViewportPoint(monster.head.position);
+            bool seen = v.z > 0f && v.x > 0.12f && v.x < 0.88f && v.y > 0f && v.y < 1f
+                        && !Physics.Linecast(player.Eye, monster.head.position, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            if (seen)
+            {
+                Sfx.Flat("stinger", 0.9f);
+                StartCoroutine(Shake(0.3f, 0.04f));
+                yield return new WaitForSeconds(0.45f);
+                player.TorchCut = true;
+                yield return new WaitForSeconds(0.55f);
+                monster.SendAway();
+                player.TorchCut = false;
+                player.FlickerTorch(0.8f);
+                yield break;
+            }
+            yield return null;
+        }
+        monster.SendAway();
+    }
+
+    IEnumerator WatchTape(Interactable i)
+    {
+        Once(i, false);
+        cctvApparition.gameObject.SetActive(true);
+        Sfx.At("static", i.transform.position, 0.8f);
+        HUD.I.Say("That's the shop floor, live. She's standing under the camera. Looking up.", 5f);
+        yield return new WaitForSeconds(4f);
+        Sfx.At("static", i.transform.position, 1f);
+        cctvApparition.gameObject.SetActive(false);
+        HUD.I.ShowNote("Security log",
+            "Tape 3 of 3, tonight.\n\nIt shows you walking the aisles. In every frame there is someone one step behind you, " +
+            "copying the way you walk.\n\nThe last entry is written in a different hand:\n\n" +
+            "<b>Spare fuse is in the cold room. He still has it.</b>\n\nThere is a switch marked COLD ROOM RELEASE. You press it.",
+            true, () =>
+            {
+                coldDoor.Set(true);
+                Checkpoint();
+                Objective("Take the fuse from the cold room", "fuse");
+                StartCoroutine(BehindYou(new Vector3(8.5f, 0, 17.4f)));
+                StartCoroutine(Haunt());
+            }, "log");
+    }
+
+    IEnumerator TakeFuse(Interactable i)
+    {
+        Once(i, true);
+        HasFuse = true;
+        Sfx.Flat("splat", 0.7f);
+        Checkpoint();
+        coldDoor.Set(false, true);
+        monster.Appear(coldDoorOutside.position, player.transform.position);
+        Objective("");
+        HUD.I.Say("His fingers are frozen round it. You have to break them.", 4f);
+        yield return new WaitForSeconds(3f);
+        for (int n = 0; n < 7; n++)
+        {
+            Sfx.At("slam", coldDoor.transform.position, 0.9f, Random.Range(0.8f, 1.2f));
+            StartCoroutine(Shake(0.15f, 0.025f));
+            player.FlickerTorch(0.5f);
+            if (n == 1) { HUD.I.Say("<i>let me out let me out let me out</i>", 6f); Sfx.At("g_letmeout", coldDoor.transform.position, 1f, 1f, 30f); }
+            yield return new WaitForSeconds(Mathf.Lerp(1.2f, 0.45f, n / 6f));
+        }
+        HUD.I.Say("", 0f);
+        yield return new WaitForSeconds(2.5f);
+        Sfx.At("g_cold", player.Eye - player.cam.transform.forward, 1f);
+        yield return new WaitForSeconds(2.5f);
+        monster.SendAway();
+        coldDoor.Set(true);
+        Objective("Fit the fuse in the fuse box", "fusebox");
+    }
+
+    IEnumerator FitFuse()
+    {
+        PowerOn = true;
+        Checkpoint();
+        Sfx.Flat("slam", 0.7f, 1.4f);
+        yield return new WaitForSeconds(0.5f);
+        foreach (var l in emergencyLights) l.enabled = true;
+        RenderSettings.ambientLight = new Color(0.035f, 0.008f, 0.008f);
+        showAfterPower.SetActive(true);
+        hum.Play();
+        hum.pitch = 0.7f;
+        HUD.I.Say("Emergency power. And she heard that.", 4f);
+        Objective("Get into the manager's office", "door_office");
+        Monster.Hear(player.transform.position, 100f);
+    }
+
+    IEnumerator FinalChase()
+    {
+        Now = Phase.FinalChase;
+        Checkpoint();
+        Objective("Stay alive until the shutter opens.  Then crouch under it", "goal_exit");
+        monster.SendAway();
+        monster.chaseSpeed = 4.8f;
+        monster.Hunt(Monster.State.Investigate);
+        Sfx.Flat("scream", 0.9f, 0.7f);
+        StartCoroutine(After(2.5f, () => { if (!dying && Now == Phase.FinalChase) Announce("pa_thanks", "Thank you for shopping at Corner Mart. The doors are closing. You are staying with us.", 9f); }));
+        yield return MoveShutter(2.95f, 14f);
+    }
+
+    /// <summary>Random scares between clues, so the store never feels safe.</summary>
+    IEnumerator Haunt()
+    {
+        while (Now == Phase.Hunt || Now == Phase.FinalChase)
+        {
+            yield return new WaitForSeconds(Random.Range(16f, 34f));
+            if (dying || player.Hidden || player.Frozen || monster.Now == Monster.State.Chase || Now == Phase.Ended) continue;
+            switch (Random.Range(0, 6))
+            {
+                case 0:
+                    Sfx.At(Random.value < 0.5f ? "g_behind" : "g_dontleave", player.Eye - player.cam.transform.right * 0.8f, 1f);
+                    break;
+                case 1:
+                    DropCan(player.transform.position - player.transform.forward * 2.5f);
+                    break;
+                case 2:
+                    yield return RadioVoice();
+                    break;
+                case 3:
+                    yield return Apparition();
+                    break;
+                case 5:
+                    if (!Busy) yield return ShelfEmpties();
+                    break;
+                case 4:
+                    player.FlickerTorch(2f);
+                    Sfx.At("wetstep", player.transform.position - player.transform.forward * 1.5f, 1f);
+                    yield return new WaitForSeconds(0.5f);
+                    Sfx.At("wetstep", player.transform.position - player.transform.forward * 1.1f, 1f);
+                    break;
+            }
+        }
+    }
+
+    /// <summary>The cashier, human again, standing in the torch beam for a moment.</summary>
+    IEnumerator Apparition()
+    {
+        var f = player.cam.transform.forward; f.y = 0;
+        var spot = player.transform.position + f.normalized * 5f;
+        if (!ShopFloor(spot) || Physics.Linecast(player.Eye, spot + Vector3.up * 1.4f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) yield break;
+        spot.y = 0;
+        cashier.transform.SetPositionAndRotation(spot, Quaternion.LookRotation(player.transform.position - spot));
+        cashierHead.localRotation = Quaternion.identity;
+        cashier.SetActive(true);
+        player.FlickerTorch(0.9f);
+        Sfx.Flat("static", 0.6f);
+        yield return new WaitForSeconds(0.75f);
+        cashier.SetActive(false);
+    }
+
+    // =====================================================================
+    //  Hiding and dying
+    // =====================================================================
+    void TryHide(Interactable spot)
+    {
+        bool seen = monster.Now == Monster.State.Chase && monster.CanSeePlayer()
+                    && Vector3.Distance(monster.transform.position, player.transform.position) < 6f;
+        player.Hide(spot);
+        if (seen) { HUD.I.Say("She saw you get in.", 2f); StartCoroutine(After(1.4f, () => { if (player.HidingIn == spot) Caught(); })); }
+    }
+
+    public void Caught()
+    {
+        if (dying || Now == Phase.Ended || Now == Phase.Title) return;
+        StartCoroutine(Die());
+    }
+
+    IEnumerator Die()
+    {
+        dying = true;
+        Deaths++;
+        HUD.I.CloseKeypad();
+        player.Frozen = true;
+        HUD.I.Slits(false);
+        var start = player.transform.position;
+        bool inBack = start.z > 16f, atFront = start.z < 5.5f;
+
+        var f = player.cam.transform.forward; f.y = 0;
+        if (f.sqrMagnitude < 0.01f) f = Vector3.forward;
+        if (Vector3.Distance(monster.transform.position, start) > 1.6f) monster.Appear(start + f.normalized * 1.1f, start);
+        else monster.Appear(monster.transform.position, start);
+
+        yield return JumpScare(0.85f, 0.25f);
+        HUD.I.Splash(1f, 0.8f);
+        Sfx.Flat("splat", 1f);
+        yield return new WaitForSeconds(0.25f);
+
+        var cam = player.cam.transform;
+        string epitaph;
+        if (inBack)
+        {
+            // Lifted off the floor and hung up.
+            epitaph = "She hangs you with the others, where it stays cold.";
+            var from = cam.position;
+            for (float t = 0; t < 1f; t += Time.deltaTime / 1.8f)
+            {
+                cam.position = Vector3.Lerp(from, new Vector3(from.x, 2.75f, from.z), t * t);
+                cam.rotation *= Quaternion.Euler(0, 0, Mathf.Sin(t * 22f) * 1.2f);
+                yield return null;
+            }
+            Sfx.Flat("crack", 1f);
+            HUD.I.Splash(1f, 1f);
+            yield return new WaitForSeconds(1f);
+        }
+        else if (atFront)
+        {
+            // Head down on the counter, scanned like everything else.
+            epitaph = "One customer. No refunds.";
+            cam.position = new Vector3(15f, 1.2f, 3.4f);
+            cam.rotation = Quaternion.Euler(-12, 150, 82);
+            monster.Appear(new Vector3(15.4f, 0, 2.1f), new Vector3(15f, 0, 3.4f));
+            for (int n = 0; n < 4; n++)
+            {
+                Sfx.Flat("beep", 0.7f, 0.8f);
+                HUD.I.Splash(1f, n * 0.3f);
+                if (n > 1) Sfx.Flat("splat", 1f);
+                yield return new WaitForSeconds(0.55f);
+            }
+        }
+        else
+        {
+            // Pulled down and dragged along the aisle by the ankles.
+            epitaph = "Clean-up in the aisles.";
+            var from = cam.position;
+            var dir = monster.transform.position - start; dir.y = 0; dir = dir.normalized;
+            var down = new Vector3(from.x, 0.25f, from.z);
+            for (float t = 0; t < 1f; t += Time.deltaTime / 0.35f) { cam.position = Vector3.Lerp(from, down, t * t); yield return null; }
+            Sfx.Flat("slam", 0.8f, 1.5f);
+            for (float t = 0; t < 1f; t += Time.deltaTime / 2.2f)
+            {
+                var step = dir * Time.deltaTime * 1.3f;
+                monster.transform.position += step;
+                cam.position += step;
+                cam.rotation = Quaternion.LookRotation(dir + Vector3.up * 0.55f) * Quaternion.Euler(0, 0, Mathf.Sin(t * 30f) * 7f);
+                if (Random.value < Time.deltaTime * 3f) Sfx.Flat("splat", 0.7f);
+                yield return null;
+            }
+            HUD.I.Splash(1f, 1f);
+        }
+
+        Sfx.Flat("splat", 1f, 0.7f);
+        HUD.I.Fade(1f, 0.15f);
+        yield return new WaitForSeconds(0.6f);
+        HUD.I.Centre("<color=#8a1410>" + epitaph + "</color>");
+        yield return new WaitForSeconds(3f);
+
+        HUD.I.Centre("");
+        HUD.I.Splash(0f, 0f);
+        player.TorchCut = false;
+        player.Teleport(checkpoint, checkpointYaw);
+        if (player.Battery < 35f) player.AddBattery(35f - player.Battery);
+        monster.SendAway();
+        player.Frozen = false;
+        dying = false;
+        HUD.I.Fade(0f, 1.5f);
+        HUD.I.Say("11:52 p.m. No. You've done this already.", 4f);
+    }
+
+    /// <summary>Her face, from nowhere, filling the screen.</summary>
+    IEnumerator JumpScare(float seconds, float distance)
+    {
+        var cam = player.cam.transform;
+        var home = cam.localPosition;
+        var f = cam.forward; f.y = 0;
+        if (f.sqrMagnitude < 0.01f) f = player.transform.forward;
+        f.Normalize();
+        player.transform.rotation = Quaternion.LookRotation(f);
+        cam.localRotation = Quaternion.identity;
+        monster.Appear(player.transform.position + f * 1.9f, player.transform.position);
+        monster.transform.SetPositionAndRotation(new Vector3(player.transform.position.x, 0, player.transform.position.z) + f * 1.9f, Quaternion.LookRotation(-f));
+        player.TorchCut = false;
+        Sfx.Flat("stinger", 1f);
+        Sfx.Flat("scream", 1f, 0.85f);
+        HUD.I.Splash(0.45f, 0.35f);
+
+        float fov = player.cam.fieldOfView;
+        for (float t = 0; t < seconds; t += Time.deltaTime)
+        {
+            // Arrives in a tenth of a second, then pushes closer.
+            float d = Mathf.Lerp(2.4f, distance + 0.12f, Mathf.Clamp01(t / 0.1f)) - 0.12f * t / seconds;
+            float rattle = 0.045f * Mathf.Exp(-1.3f * t);
+            var eye = cam.parent.TransformPoint(home);
+            monster.rig.headAt = eye + f * d + Vector3.up * 0.005f + Random.insideUnitSphere * rattle * 0.7f;
+            monster.faceLight.transform.position = eye + f * 0.05f - Vector3.up * 0.22f;
+            monster.faceLight.intensity = Random.value > 0.25f ? 0.55f : 0.1f;
+            cam.localPosition = home + Random.insideUnitSphere * rattle;
+            cam.localRotation = Quaternion.Euler(0, 0, Random.Range(-70f, 70f) * rattle);
+            player.cam.fieldOfView = Mathf.Lerp(fov - 12f, fov, Mathf.Clamp01(t / 0.35f));
+            yield return null;
+        }
+        player.cam.fieldOfView = fov;
+        cam.localPosition = home;
+        cam.localRotation = Quaternion.identity;
+        monster.rig.headAt = null;
+        monster.faceLight.intensity = 0f;
+    }
+
+    // =====================================================================
+    //  Ending
+    // =====================================================================
+    IEnumerator Ending()
+    {
+        if (Now == Phase.Ended) yield break;
+        Now = Phase.Ended;
+        player.Frozen = true;
+        monster.Vanish();
+        Objective("");
+        heart.volume = 0f;
+        HUD.I.Fade(1f, 1.2f);
+        yield return new WaitForSeconds(1.8f);
+
+        drone.volume = 0f;
+        player.torch.enabled = false;
+        player.cam.enabled = false;
+        carCamera.enabled = mirrorCamera.enabled = true;
+        RenderSettings.ambientLight = new Color(0.06f, 0.056f, 0.05f);
+        hum.pitch = 0.55f;
+        hum.volume = 0.25f;
+        HUD.I.Fade(0f, 2f);
+        HUD.I.Say("You drive until the store is gone.", 4f);
+        yield return new WaitForSeconds(6f);
+        HUD.I.Say("The seat belt light comes on. Back seat.", 4f);
+        Sfx.Flat("beep", 0.3f, 0.7f);
+        yield return new WaitForSeconds(3.5f);
+        carPassenger.SetActive(true);
+        carLight.enabled = true;
+        Sfx.Flat("g_receipt", 1f);
+        HUD.I.Say("<i>you forgot your receipt</i>", 3f);
+        yield return new WaitForSeconds(2.6f);
+        Sfx.Flat("scream", 1f);
+        HUD.I.Splash(1f, 1f);
+        yield return new WaitForSeconds(0.5f);
+        hum.Stop();
+        HUD.I.Fade(1f, 0f);
+        yield return new WaitForSeconds(1.5f);
+        HUD.I.Centre("<size=110><b>NIGHT SHIFT</b></size>\n\n<size=34>Deaths  " + Deaths + "</size>\n\n<size=28>Enter   play again          Q   quit</size>\n\n\n" +
+                     "<size=21><color=#8a8478>Ghost based on \"Ghost Girl Slendrina\" by DemonKun (sketchfab.com/demonkun222), CC BY 4.0</color></size>");
+        while (true)
+        {
+            var k = Keyboard.current;
+            if (k != null && k.enterKey.wasPressedThisFrame)
+                UnityEngine.SceneManagement.SceneManager.LoadScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene().name);
+            if (k != null && k.qKey.wasPressedThisFrame) Application.Quit();
+            yield return null;
+        }
+    }
+
+    // =====================================================================
+    //  Store effects
+    // =====================================================================
+    Color[] lampColours;
+    float[] lampPower;
+    Material tubeDim;
+
+    /// <summary>Switches the store lights. "brownout" makes them dim and amber, as if the power is failing.</summary>
+    void SetMainPower(bool on, bool brownout = false)
+    {
+        if (lampColours == null)
+        {
+            lampColours = System.Array.ConvertAll(mainLights, l => l.color);
+            lampPower = System.Array.ConvertAll(mainLights, l => l.intensity);
+            tubeDim = new Material(tubeOn);
+            tubeDim.SetColor("_BaseColor", new Color(0.3f, 0.17f, 0.08f));
+            tubeDim.SetColor("_EmissionColor", new Color(1f, 0.5f, 0.2f) * 0.9f);
+        }
+        for (int i = 0; i < mainLights.Length; i++)
+        {
+            mainLights[i].enabled = on;
+            mainLights[i].color = brownout ? new Color(1f, 0.6f, 0.28f) : lampColours[i];
+            mainLights[i].intensity = lampPower[i] * (brownout ? 0.3f : 1f);
+        }
+        foreach (var t in tubes) t.sharedMaterial = !on ? tubeOff : brownout ? tubeDim : tubeOn;
+        RenderSettings.ambientLight = on ? new Color(0.40f, 0.42f, 0.42f) : new Color(0.024f, 0.022f, 0.02f);
+        RenderSettings.reflectionIntensity = on ? 0.5f : 0.02f;
+        probe.intensity = on ? 0.9f : 0.12f;
+        RenderSettings.fogDensity = on ? 0.012f : 0.05f;
+        foreach (var p in powered) p.SetActive(on);
+        if (on && brownout)
+        {
+            RenderSettings.ambientLight = new Color(0.06f, 0.042f, 0.026f);
+            RenderSettings.reflectionIntensity = 0.1f;
+            probe.intensity = 0.15f;
+        }
+    }
+
+    IEnumerator FlickerRoom(float seconds)
+    {
+        for (float t = 0; t < seconds;)
+        {
+            SetMainPower(Random.value > 0.5f);
+            Sfx.Flat("click", 0.25f);
+            float wait = Random.Range(0.04f, 0.14f);
+            t += wait;
+            yield return new WaitForSeconds(wait);
+        }
+        SetMainPower(true);
+    }
+
+    IEnumerator Shake(float seconds, float amount)
+    {
+        var cam = player.cam.transform;
+        var home = cam.localPosition;
+        for (float t = 0; t < seconds; t += Time.deltaTime)
+        {
+            cam.localPosition = home + Random.insideUnitSphere * amount;
+            yield return null;
+        }
+        cam.localPosition = home;
+    }
+
+    void SetShutter(float y)
+    {
+        var p = shutter.position;
+        p.y = y;
+        shutter.position = p;
+    }
+
+    IEnumerator MoveShutter(float y, float seconds)
+    {
+        float from = shutter.position.y;
+        var sound = Sfx.Loop("shutter", transform, 0.8f, false);
+        for (float t = 0; t < 1f; t += Time.deltaTime / seconds) { SetShutter(Mathf.Lerp(from, y, t)); yield return null; }
+        SetShutter(y);
+        Destroy(sound.gameObject);
+    }
+}
