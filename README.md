@@ -1,6 +1,6 @@
 # Night Shift
 
-A first-person psychological horror game for Windows, made in Unity.
+A first-person psychological horror game made in Unity.
 
 It is 11:52 p.m. on 14 November 2026. You stop at Corner Mart for milk, bread and batteries, eight minutes before closing. You pay, the lights die, and the cashier is gone. The receipt the till prints by itself is dated 14 November 1989.
 
