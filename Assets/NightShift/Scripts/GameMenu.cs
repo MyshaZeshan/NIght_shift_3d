@@ -89,7 +89,7 @@ public class GameMenu : MonoBehaviour
     {
         Clear("CONTROLS", "");
         info.text = "W A S D      Walk\nMouse         Look around\nShift           Run.  Fast, but she hears it from far away\n" +
-                    "E or left click   Pick up, open, read, hide\nRight click    Throw.  She goes to the noise\nF                 Torch\nTab             Read your notes again\nEsc             Pause\n\n" +
+                    "E or left click   Pick up, open, read, hide\nRight click    Throw.  She goes to the noise\nF                 Torch\nTab             Read your notes again\nEsc             Pause\nController    Sticks move and look.  LT run.  A use.  RT throw.  Y torch.  View notes.  Menu pause\n\n" +
                     "She is blind.  She hears walking from 6 metres, running from 14\nand thrown things from 18.  The longer you run, the faster she gets.\nOnly a thrown thing stops a chase.  You have 3 lives." +
                     "\nYou can carry 3 things.  After that you throw your batteries.";
         Add("Back", Main);
@@ -165,6 +165,17 @@ public class GameMenu : MonoBehaviour
 
         var k = Keyboard.current;
         var m = Mouse.current;
+        // Controller: up and down to choose, left and right to change a value, A to pick, B to go back.
+        var nav = Pad.Nav;
+        if (nav.y != 0) Select(selected - nav.y);
+        if (nav.x != 0) rows[selected].change?.Invoke(nav.x);
+        if (Pad.Use) { rows[selected].act?.Invoke(); return; }
+        if (Pad.Back || Pad.Pause && title.text == "PAUSED")
+        {
+            if (title.text == "PAUSED") Resume();
+            else if (title.text != "NIGHT SHIFT") Main();
+            return;
+        }
         if (k != null)
         {
             if (k.downArrowKey.wasPressedThisFrame || k.sKey.wasPressedThisFrame) Select(selected + 1);

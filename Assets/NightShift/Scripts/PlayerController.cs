@@ -55,7 +55,7 @@ public class PlayerController : MonoBehaviour
     void Update()
     {
         UpdateTorch();
-        if (Frozen || HUD.I.KeyUsed || Time.timeScale == 0f || Keyboard.current == null || Mouse.current == null)
+        if (Frozen || HUD.I.KeyUsed || Time.timeScale == 0f || (Keyboard.current == null || Mouse.current == null) && !Pad.Any)
         {
             HUD.I.Prompt(null);
             return;
@@ -66,18 +66,21 @@ public class PlayerController : MonoBehaviour
         FindTarget();
 
         var keys = Keyboard.current;
-        if (keys.fKey.wasPressedThisFrame && HasTorch) ToggleTorch();
-        if (keys.eKey.wasPressedThisFrame || Mouse.current.leftButton.wasPressedThisFrame)
+        var mouse = Mouse.current;
+        if ((keys != null && keys.fKey.wasPressedThisFrame || Pad.Torch) && HasTorch) ToggleTorch();
+        if (keys != null && keys.eKey.wasPressedThisFrame || mouse != null && mouse.leftButton.wasPressedThisFrame || Pad.Use)
         {
             if (Hidden) LeaveHiding();
             else if (target != null) GameDirector.I.Use(target);
         }
-        if (Mouse.current.rightButton.wasPressedThisFrame && !Hidden && !carry.Throw()) ThrowBattery();
+        if ((mouse != null && mouse.rightButton.wasPressedThisFrame || Pad.Throw) && !Hidden && !carry.Throw()) ThrowBattery();
     }
 
     void Look()
     {
-        var d = Mouse.current.delta.ReadValue() * mouseSensitivity * Mathf.Lerp(0.25f, 1.75f, GameMenu.Mouse01);
+        float speed = Mathf.Lerp(0.25f, 1.75f, GameMenu.Mouse01);
+        var d = (Mouse.current != null ? Mouse.current.delta.ReadValue() * mouseSensitivity : Vector2.zero) * speed;
+        d += new Vector2(170f, 120f) * Pad.Look * speed * Time.deltaTime; // degrees a second at full tilt
         transform.Rotate(0, d.x, 0);
         pitch = Mathf.Clamp(pitch - d.y, -80f, 80f);
         cam.transform.localRotation = Quaternion.Euler(pitch, 0, 0);
@@ -86,15 +89,16 @@ public class PlayerController : MonoBehaviour
     void Move()
     {
         var k = Keyboard.current;
+        bool Held(Key key) => k != null && k[key].isPressed;
         var input = new Vector2(
-            (k.dKey.isPressed ? 1 : 0) - (k.aKey.isPressed ? 1 : 0),
-            (k.wKey.isPressed ? 1 : 0) - (k.sKey.isPressed ? 1 : 0));
+            (Held(Key.D) ? 1 : 0) - (Held(Key.A) ? 1 : 0),
+            (Held(Key.W) ? 1 : 0) - (Held(Key.S) ? 1 : 0)) + Pad.Move;
         input = Vector2.ClampMagnitude(input, 1f);
 
         bool moving = input.sqrMagnitude > 0.01f;
         if (Stamina <= 0f) winded = true;
         if (Stamina > 0.35f) winded = false;
-        bool running = moving && !winded && input.y > 0 && k.leftShiftKey.isPressed;
+        bool running = moving && !winded && input.y > 0 && (Held(Key.LeftShift) || Pad.Run);
         Stamina = Mathf.Clamp01(Stamina + Time.deltaTime * (running ? -0.16f : 0.12f));
 
         float speed = running ? runSpeed : walkSpeed;

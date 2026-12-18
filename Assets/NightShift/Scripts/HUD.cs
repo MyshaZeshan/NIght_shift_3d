@@ -237,6 +237,7 @@ public class HUD : MonoBehaviour
         {
             int n = i == 9 ? 0 : i + 1, col = i == 9 ? 1 : i % 3, row = i == 9 ? 3 : i / 3;
             var b = Img("Button", body.transform, new Color(0.2f, 0.22f, 0.23f));
+            padButtons.Add(b);
             Place(b.rectTransform, 0.5f, 1, (col - 1) * 122, -232 - row * 88, 110, 76);
             Txt("N", b.transform, Main, 38, TextAnchor.MiddleCenter, 0.5f, 0.5f, 0, 0, 100, 70, Bone, false).text = n.ToString();
         }
@@ -288,7 +289,7 @@ public class HUD : MonoBehaviour
             slotText[i].text = i < pockets.Count ? p.carry.catalog.products[pockets[i]].label : "-";
             slotText[i].color = i == pockets.Count - 1 ? new Color(0.95f, 0.75f, 0.35f) : Bone;
         }
-        throwText.text = !hunting ? "" : pockets.Count > 0 ? "Right click   throw" : p.Batteries > 1 ? "Right click   throw a battery" : p.Batteries == 1 ? "Right click   throw your LAST battery" : "Nothing left to throw";
+        throwText.text = !hunting ? "" : pockets.Count > 0 ? (Pad.Used ? "RT" : "Right click") + "   throw" : p.Batteries > 1 ? (Pad.Used ? "RT" : "Right click") + "   throw a battery" : p.Batteries == 1 ? (Pad.Used ? "RT" : "Right click") + "   throw your LAST battery" : "Nothing left to throw";
         throwText.color = hunting && pockets.Count == 0 && p.Batteries <= 1 ? new Color(0.9f, 0.32f, 0.26f) : Bone;
         noiseText.text = !hunting || p.Hidden || speech.text.Length > 0 ? "" : p.Noise > 10f ? "LOUD   heard from 14 m" : p.Noise > 0f ? "Footsteps   heard from 6 m" : "Silent";
         noiseText.color = p.Noise > 10f ? new Color(0.9f, 0.32f, 0.26f) : p.Noise > 0f ? Bone : Dim;
@@ -302,13 +303,13 @@ public class HUD : MonoBehaviour
         Markers(G, p, clean);
 
         var k = Keyboard.current;
-        if (k == null || KeyUsed || GameMenu.I.Open) return;
+        if (KeyUsed || GameMenu.I.Open) return;
         if (NoteOpen) NoteInput(k);
         else if (PadOpen) PadInput(k);
         else if (running && !p.Frozen)
         {
-            if (k.escapeKey.wasPressedThisFrame) { UseKey(); GameMenu.I.OpenPause(); }
-            if (k.tabKey.wasPressedThisFrame && notebook.Count > 0) { page = notebook.Count - 1; ShowPage(); }
+            if (Pressed(k, Key.Escape) || Pad.Pause) { UseKey(); GameMenu.I.OpenPause(); }
+            if ((Pressed(k, Key.Tab) || Pad.Notes) && notebook.Count > 0) { page = notebook.Count - 1; ShowPage(); }
         }
     }
 
@@ -388,6 +389,7 @@ public class HUD : MonoBehaviour
         if (s == null) return;
         bool usable = s.StartsWith("E ");
         promptKey.transform.parent.gameObject.SetActive(usable);
+        promptKey.text = Pad.Used ? "A" : "E";
         promptText.text = usable ? s.Substring(1).Trim() : s;
         promptText.color = usable ? Bone : new Color(0.9f, 0.62f, 0.5f);
         float left = usable ? 70f : 22f;
@@ -423,7 +425,7 @@ public class HUD : MonoBehaviour
         if (keep && !notebook.Exists(x => x.title == title)) notebook.Add(n);
         onNoteClosed = closed;
         page = -1;
-        OpenNote(n, "E   put it away" + (keep ? "          Tab   read it again any time" : ""));
+        OpenNote(n, (Pad.Used ? "A" : "E") + "   put it away" + (keep ? "          Tab   read it again any time" : ""));
         Sfx.Flat("paper", 0.8f);
     }
 
@@ -463,14 +465,18 @@ public class HUD : MonoBehaviour
         Time.timeScale = 0f;
     }
 
+    static bool Pressed(Keyboard k, Key key) => k != null && k[key].wasPressedThisFrame;
+
     void NoteInput(Keyboard k)
     {
-        if (page >= 0 && (k.aKey.wasPressedThisFrame || k.dKey.wasPressedThisFrame))
+        bool next = Pressed(k, Key.D) || Pad.NextPage || Pad.Nav.x > 0, back = Pressed(k, Key.A) || Pad.PrevPage || Pad.Nav.x < 0;
+        if (page >= 0 && (next || back))
         {
-            page = (page + (k.dKey.wasPressedThisFrame ? 1 : notebook.Count - 1)) % notebook.Count;
+            page = (page + (next ? 1 : notebook.Count - 1)) % notebook.Count;
             ShowPage();
         }
-        else if (k.eKey.wasPressedThisFrame || Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame || k.escapeKey.wasPressedThisFrame || k.tabKey.wasPressedThisFrame) CloseNote();
+        else if (Pressed(k, Key.E) || Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame || Pressed(k, Key.Escape) || Pressed(k, Key.Tab)
+                 || Pad.Use || Pad.Back || Pad.Notes) CloseNote();
     }
 
     public void CloseNote()
@@ -500,15 +506,30 @@ public class HUD : MonoBehaviour
 
     void PadInput(Keyboard k)
     {
-        if (k.escapeKey.wasPressedThisFrame) { CloseKeypad(); return; }
-        if (k.backspaceKey.wasPressedThisFrame && typed.Length > 0) { typed = typed.Substring(0, typed.Length - 1); ShowTyped(); }
-        for (int i = 0; i <= 9; i++)
+        if (Pressed(k, Key.Escape) || Pad.Back) { CloseKeypad(); return; }
+        if ((Pressed(k, Key.Backspace) || Pad.Erase) && typed.Length > 0) { typed = typed.Substring(0, typed.Length - 1); ShowTyped(); }
+        for (int i = 0; i <= 9 && k != null; i++)
         {
             var top = k[i == 0 ? Key.Digit0 : Key.Digit1 + (i - 1)];
             var side = k[Key.Numpad0 + i];
             if (top.wasPressedThisFrame || side.wasPressedThisFrame) { TypeDigit(i); return; }
         }
+        // With a controller: move round the buttons, A presses one. The grid is 1 2 3 / 4 5 6 / 7 8 9 / 0.
+        var nav = Pad.Nav;
+        if (nav != Vector2Int.zero)
+        {
+            int col = padSel == 9 ? 1 : padSel % 3, row = padSel == 9 ? 3 : padSel / 3;
+            col = Mathf.Clamp(col + nav.x, 0, 2);
+            row = Mathf.Clamp(row - nav.y, 0, 3);
+            padSel = row == 3 ? 9 : row * 3 + col;
+            Sfx.Flat("click", 0.15f, 1.6f);
+        }
+        for (int i = 0; i < padButtons.Count; i++) padButtons[i].color = Pad.Used && i == padSel ? new Color(0.55f, 0.18f, 0.14f) : new Color(0.2f, 0.22f, 0.23f);
+        if (Pad.Use) TypeDigit(padSel == 9 ? 0 : padSel + 1);
     }
+
+    readonly List<Image> padButtons = new List<Image>();
+    int padSel = 4;
 
     public void TypeDigit(int digit)
     {

@@ -1805,14 +1805,14 @@ public class GameDirector : MonoBehaviour
         hum.Stop();
         HUD.I.Fade(1f, 0f);
         yield return new WaitForSeconds(1.5f);
-        HUD.I.Centre("<size=110><b>NIGHT SHIFT</b></size>\n\n<size=34>Deaths  " + Deaths + "</size>\n\n<size=28>Enter   play again          Q   quit</size>\n\n\n" +
+        HUD.I.Centre("<size=110><b>NIGHT SHIFT</b></size>\n\n<size=34>Deaths  " + Deaths + "</size>\n\n<size=28>Enter or A   play again          Q or B   quit</size>\n\n\n" +
                      "<size=21><color=#8a8478>Ghost based on \"Ghost Girl Slendrina\" by DemonKun (sketchfab.com/demonkun222), CC BY 4.0</color></size>");
         while (true)
         {
             var k = Keyboard.current;
-            if (k != null && k.enterKey.wasPressedThisFrame)
+            if (k != null && k.enterKey.wasPressedThisFrame || Pad.Use)
                 UnityEngine.SceneManagement.SceneManager.LoadScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene().name);
-            if (k != null && k.qKey.wasPressedThisFrame) Application.Quit();
+            if (k != null && k.qKey.wasPressedThisFrame || Pad.Back) Application.Quit();
             yield return null;
         }
     }
