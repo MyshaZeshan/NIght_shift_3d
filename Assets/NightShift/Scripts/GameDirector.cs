@@ -9,8 +9,11 @@ public class GameDirector : MonoBehaviour
     public enum Phase { Title, Shopping, Blackout, Hunt, FinalChase, Ended }
     public static GameDirector I { get; private set; }
 
-    public const string StaffCode = "0317";   // printed times on the receipt
-    public const string ShutterCode = "1411"; // 14 November, from the poster and the confession
+    public const string StaffCode = "0317";   // the time on the receipt, and the number of the delivery order
+    /// <summary>New every night: one digit each on the hanging tag, the shelf, the wall and the repair tag, in that order.</summary>
+    string ColdCode;
+    public const int MaxLives = 3;
+    public const string ShutterCode = "1411"; // 14 November, the date that keeps coming back
 
     [Header("Cast")]
     public PlayerController player;
@@ -36,6 +39,11 @@ public class GameDirector : MonoBehaviour
     public GameObject[] powered;
     public Door coldDoor, officeDoor;
     public Transform radioPoint, coldDoorOutside;
+    public Renderer tapeScreen;
+    public Light tapeGlow;
+    public GameObject handPrint;
+    public GameObject[] spareBodies;
+    [Tooltip("Where the cold room digits are written: hanging tag, shelf, wall, repair tag.")] public Renderer[] coldDigits;
 
     [Header("CCTV and ending")]
     public Camera cctvCamera;
@@ -49,6 +57,7 @@ public class GameDirector : MonoBehaviour
     public bool HasFuse { get; private set; }
     public bool PowerOn { get; private set; }
     public int Deaths { get; private set; }
+    public int Lives => Mathf.Max(0, MaxLives - Deaths);
 
     readonly HashSet<string> done = new HashSet<string>();
     Dictionary<string, Interactable> byId;
@@ -70,6 +79,15 @@ public class GameDirector : MonoBehaviour
         showAfterPower.SetActive(false);
         SetShutter(shutterOpenY);
         foreach (var l in emergencyLights) l.enabled = false;
+        handPrint.SetActive(false);
+        ColdCode = "";
+        for (int n = 0; n < coldDigits.Length; n++)
+        {
+            int digit = Random.Range(0, 10);
+            ColdCode += digit;
+            coldDigits[n].material.SetTexture("_BaseMap", Resources.Load<Texture2D>("Digits/" + digit));
+        }
+        foreach (var b in spareBodies) b.SetActive(false);
         cctvCamera.enabled = carCamera.enabled = mirrorCamera.enabled = false;
         carPassenger.SetActive(false);
         carLight.enabled = false;
@@ -83,6 +101,8 @@ public class GameDirector : MonoBehaviour
         }
         byId = new Dictionary<string, Interactable>();
         foreach (var i in FindObjectsByType<Interactable>(FindObjectsInactive.Include)) byId[i.id] = i;
+        var lockers = System.Array.FindAll(FindObjectsByType<Interactable>(FindObjectsInactive.Include), i => i.id == "hide");
+        scareLocker = lockers[Random.Range(0, lockers.Length)];
         // A private copy, so changing brightness never edits the saved asset.
         look.profile.TryGet(out exposure);
         baseExposure = exposure.postExposure.value;
@@ -165,10 +185,10 @@ public class GameDirector : MonoBehaviour
         bool chased = monster.Now == Monster.State.Chase;
         float fear = chased ? 1f : monster.Now == Monster.State.Dormant ? 0.15f : Mathf.InverseLerp(13f, 3f, d);
         heart.volume = Mathf.MoveTowards(heart.volume, fear * 0.8f, Time.deltaTime);
-        heart.pitch = Mathf.Lerp(1f, 1.9f, fear);
+        heart.pitch = Mathf.Lerp(1f, 1.9f, fear) + (chased ? 0.5f * monster.Closeness : 0f);
 
         // The live feed only renders while the player is close enough to look at it.
-        cctvCamera.enabled = done.Contains("key") && player.transform.position.z > 13f;
+        if (!taping) cctvCamera.enabled = done.Contains("key") && player.transform.position.z > 13f;
 
         if (Now == Phase.FinalChase && player.transform.position.z < -1.4f) StartCoroutine(Ending());
     }
@@ -184,14 +204,21 @@ public class GameDirector : MonoBehaviour
         switch (i.id)
         {
             case "goal_milk": case "goal_bread": case "goal_battery": case "goal_exit": return null;
-            case "battery": return dark ? "E   " + i.prompt : null;
+            case "battery":
+                return !dark ? null : player.Batteries >= PlayerController.MaxBatteries ? "You can't carry more batteries" : "E   " + i.prompt;
             case "basket": return Now == Phase.Shopping && !done.Contains("basket") ? "E   " + i.prompt : null;
             case "stock":
-                if (!i.Stock.HasAim || !(Now == Phase.Shopping || dark)) return null;
-                if (Now == Phase.Shopping && !done.Contains("basket")) return "Take a basket first.  They are by the door";
-                if (Now == Phase.Shopping && player.carry.Full) return "Your basket is full";
+                if (!i.Stock.HasAim) return null;
+                if (dark && player.HasTorch)
+                {
+                    if (i.Stock.Aimed.id == "battery") return player.Batteries >= PlayerController.MaxBatteries ? "You can't carry more batteries" : "E   Take batteries";
+                    return player.carry.PocketsFull ? "Your pockets are full.  Throw something first" : "E   Take " + i.Stock.Aimed.label;
+                }
+                if (Now != Phase.Shopping) return null;
+                if (!done.Contains("basket")) return "Take a basket first.  They are by the door";
+                if (player.carry.Full) return "Your basket is full";
                 var item = i.Stock.Aimed;
-                return "E   " + (dark ? "Pick up " : "") + item.label + (dark ? "  (click to throw)" : "   <color=#e8b45a>$" + item.price.ToString("0.00") + "</color>");
+                return "E   " + item.label + "   <color=#e8b45a>$" + item.price.ToString("0.00") + "</color>";
             case "checkout":
                 if (Now != Phase.Shopping) return null;
                 return itemsLeft > 0 ? "Finish your shopping first" : "E   " + i.prompt;
@@ -200,7 +227,11 @@ public class GameDirector : MonoBehaviour
             case "door_cctv":
                 return i.door.IsOpen ? null : dark && HasKey ? "E   Unlock" : "Locked.  SECURITY";
             case "door_cold":
-                return i.door.IsOpen ? null : "Locked.  COLD ROOM, released from Security";
+                return i.door.IsOpen ? null : trapped ? "It won't open.  There is a keypad beside it" : "Locked.  COLD ROOM, released from Security";
+            case "coldpad":
+                return trapped ? "E   " + i.prompt : null;
+            case "coldcard": case "coldtag": case "num_hang": case "num_shelf": case "num_wall":
+                return trapped && !done.Contains(i.id) ? "E   " + i.prompt : null;
             case "door_office":
                 return i.door.IsOpen ? null : PowerOn ? "E   Open the manager's office" : "Magnetic lock. No power.";
             case "fusebox":
@@ -242,14 +273,14 @@ public class GameDirector : MonoBehaviour
                     "    THANK YOU FOR STAYING\n\n      <b>14 NOVEMBER 1989</b>\n\n" +
                     "MILK ............... 03:17\nBREAD .............. 03:17\nBATTERIES .......... 03:17\n" +
                     "YOU ................ 03:17\n\nTOTAL .............. 03:17\n\n\nScratched below,\nwith a fingernail:\n\n" +
-                    "<b>THEY NEVER CHANGED THE\nSTAFF ROOM LOCK</b>",
+                    "<b>WHY DOES IT ALWAYS\nSTOP THERE</b>",
                     true, () => StartCoroutine(BehindTheTill()), "receipt");
                 break;
             case "order":
                 Once(i, false);
                 HUD.I.ShowNote("Delivery order, 1989", "", true, () =>
                 {
-                    HUD.I.Say("14 November 1989. That's today's date, thirty-seven years ago... and the ink is still wet.", 6.5f);
+                    HUD.I.Say("1989. Thirty-seven years ago... and the ink is still wet. I've seen one of these numbers already.", 6.5f);
                     Sfx.At("g_stay", player.Eye - player.cam.transform.forward * 0.8f, 1f);
                     AfterCounter();
                 }, "order");
@@ -284,8 +315,30 @@ public class GameDirector : MonoBehaviour
                 Checkpoint();
                 Objective("Watch the security tape", "monitor");
                 break;
-            case "monitor": StartCoroutine(WatchTape(i)); break;
+            case "monitor": WatchTape(i); break;
             case "fuse": StartCoroutine(TakeFuse(i)); break;
+            case "coldcard":
+                Once(i, false);
+                HUD.I.ShowNote("There were four of us",
+                    "We each kept one number, so that nobody could leave without the others.\n\n" +
+                    "The man on the floor came last.\n\nThe shelf was marked before I got to the wall.\n\nThe one who hangs was here before us all.",
+                    true, ColdGoal);
+                break;
+            case "coldtag":
+                Once(i, false);
+                HUD.I.ShowNote("REPAIRS", "Tied round his wrist:\n\nmy number is\n\n<size=90><b>" + ColdCode[3] + "</b></size>", true, () =>
+                {
+                    Sfx.At("breath", i.transform.position, 1f, 0.8f);
+                    HUD.I.Say("...Did he just breathe?", 3f);
+                    ColdGoal();
+                });
+                break;
+            case "num_hang": ColdNumber(i, "A tag on a string", "It is tied to one of the wrapped ones, where nobody would look.", ColdCode[0]); break;
+            case "num_shelf": ColdNumber(i, "Torn cardboard", "Stuck to the end of the shelf.", ColdCode[1]); break;
+            case "num_wall": ColdNumber(i, "On the wall", "Written low down, by someone who could no longer stand.", ColdCode[2]); break;
+            case "coldpad":
+                HUD.I.Keypad("COLD ROOM RELEASE", ColdCode, () => trapped = false);
+                break;
             case "fusebox": StartCoroutine(FitFuse()); break;
             case "door_office":
                 i.door.Set(true);
@@ -299,21 +352,21 @@ public class GameDirector : MonoBehaviour
                     "I put her in the cold room and I turned the key and I went home. She hit that door until 03:17. " +
                     "I know because I listened to the tape.\n\n" +
                     "She still works here. She still tries to close up.\n\n" +
-                    "I set the shutter to <b>the night I left her. Day, then month.</b> " +
+                    "I set the shutter to that night. " +
                     "I thought if I had to type it every evening it would count as being sorry.\n\nIt does not.",
                     true, () =>
                     {
-                        Objective("Open the front shutter.\n<size=26>The code is the night she was left: day, then month</size>", "shutterpad");
+                        Objective("Open the front shutter", "shutterpad");
                         Checkpoint();
                         Sfx.Flat("g_know", 1f);
                         HUD.I.Say("<i>now you know</i>", 3f);
                     });
                 break;
-            case "shutterpad": HUD.I.Keypad("FRONT SHUTTER     DD MM", ShutterCode, () => StartCoroutine(FinalChase())); break;
+            case "shutterpad": HUD.I.Keypad("FRONT SHUTTER", ShutterCode, () => StartCoroutine(FinalChase())); break;
             case "hide": TryHide(i); break;
             case "battery":
                 i.gameObject.SetActive(false);
-                player.AddBattery(45f);
+                player.AddBattery();
                 Sfx.Flat("pickup");
                 break;
         }
@@ -345,9 +398,17 @@ public class GameDirector : MonoBehaviour
     void TakeProduct(ShelfStock shelf)
     {
         string id = shelf.Aimed.id;
+        if (Now != Phase.Shopping)
+        {
+            // After dark: batteries go to the torch, and everything else in a pocket, to be thrown.
+            int taken = shelf.Take();
+            Sfx.Flat("pickup", 0.6f);
+            if (id == "battery") player.AddBattery();
+            else if (player.carry.Pocket(taken) && done.Add("throwhint")) HUD.I.Say("Right click to throw it. It will make a noise where it lands.", 5f);
+            return;
+        }
         int n = shelf.Take();
         Sfx.Flat("pickup", 0.6f);
-        if (Now != Phase.Shopping) { player.carry.Hold(n); return; }
         player.carry.AddToBasket(n);
         if (id == "milkg") id = "milk";
         if ((id == "milk" || id == "bread" || id == "battery") && done.Add(id)) ShoppingStep();
@@ -380,9 +441,9 @@ public class GameDirector : MonoBehaviour
         yield return new WaitForSeconds(25f);
         if (!player.HasTorch) HUD.I.Say("Something is beeping. One of the aisles.", 5f);
         yield return new WaitForSeconds(25f);
-        if (!player.HasTorch) { HUD.I.Say("It's coming from aisle " + (aisle + 1) + ".", 5f); Objective("Find the torch in aisle " + (aisle + 1)); }
-        yield return new WaitForSeconds(25f);
-        if (!player.HasTorch) Objective("Find the torch in aisle " + (aisle + 1), "torch");
+        if (!player.HasTorch) HUD.I.Say(aisle < 3 ? "It's coming from one of the first three aisles." : "It's coming from one of the last three aisles.", 5f);
+        yield return new WaitForSeconds(40f);
+        if (!player.HasTorch) Objective("Find the torch in aisle " + (aisle + 1));
     }
 
     IEnumerator RadioGlitch()
@@ -411,7 +472,7 @@ public class GameDirector : MonoBehaviour
         near.z = Mathf.Clamp(near.z, 1.5f, 15f);
         for (int n = 0; n < 3; n++)
             player.carry.Loose(catalog.IndexOf(n == 1 ? "beans" : "soup"), near + new Vector3(Random.Range(-0.3f, 0.3f), 2.1f, Random.Range(-0.3f, 0.3f)));
-        StartCoroutine(After(0.6f, () => { Sfx.At("clatter", near, 1f); Monster.Hear(near, 12f); }));
+        StartCoroutine(After(0.6f, () => { Sfx.At("clatter", near, 1f); }));
     }
 
     // =====================================================================
@@ -574,9 +635,122 @@ public class GameDirector : MonoBehaviour
         if (!Alone) yield break;
         yield return CansFall();
 
-        // While the cans are being put back, the till wakes up.
-        for (float wait = 45f; wait > 0f && cansBack < 3 && Alone; wait -= Busy ? 0f : Time.deltaTime) yield return null;
+        // While the cans are being put back, a trolley comes down the aisle.
+        for (float wait = 25f; wait > 0f && cansBack < 2 && Alone; wait -= Busy ? 0f : Time.deltaTime) yield return null;
+        while (Busy && Alone) yield return null;
+        if (Alone) yield return CartComes();
+
+        // Then the till wakes up.
+        for (float wait = 30f; wait > 0f && cansBack < 4 && cans.Count > 0 && Alone; wait -= Busy ? 0f : Time.deltaTime) yield return null;
         yield return TillPrints();
+    }
+
+    /// <summary>
+    /// While the player is busy with the tins, a trolley rolls out of the dark by itself, finds its way round the shelves
+    /// and stops dead beside them.
+    /// </summary>
+    IEnumerator CartComes()
+    {
+        Transform parked = null;
+        foreach (var r in FindObjectsByType<MeshRenderer>(FindObjectsInactive.Exclude))
+            if (r.name == "Cart part") { parked = r.transform.parent; break; }
+        if (parked == null) yield break;
+
+        // It starts out of sight, about ten metres away by foot.
+        var path = new UnityEngine.AI.NavMeshPath();
+        Vector3 from = Vector3.zero;
+        float best = float.MaxValue;
+        foreach (float x in AisleX)
+            foreach (float z in new[] { 5.95f, 10f, 14.4f })
+            {
+                var spot = new Vector3(x, 0f, z);
+                if (InView(spot) || !PathToPlayer(spot, path)) continue;
+                float off = Mathf.Abs(PathLength(path) - 10f);
+                if (off < best) { best = off; from = spot; }
+            }
+        if (best == float.MaxValue || !PathToPlayer(from, path)) yield break;
+
+        var cart = Instantiate(parked.gameObject, from, Quaternion.LookRotation(Flat(path.corners[1] - from))).transform;
+        cart.name = "Haunted cart";
+        var box = cart.gameObject.AddComponent<BoxCollider>();
+        box.center = new Vector3(0f, 0.5f, -0.03f);
+        box.size = new Vector3(0.52f, 1f, 0.95f);
+        box.enabled = false;
+        cart.gameObject.layer = 2; // blocks walking, but never the aim at a tin lying under it
+
+        // One wheel turns slowly in the dark. Then it comes.
+        var slow = Sfx.Loop("cartslow", cart, 0.9f, true, 26f);
+        var fast = Sfx.Loop("cartroll", cart, 0f, true, 26f);
+        float speed = 0f, nextLook = 0f;
+        int corner = 1;
+        for (float t = 0f; t < 16f && Alone; t += Time.deltaTime)
+        {
+            if (FlatDistance(cart.position, player.transform.position) < 1.35f || player.Hidden) break;
+            if (Time.time > nextLook)
+            {
+                // Follow the player if they walk away.
+                nextLook = Time.time + 0.25f;
+                if (PathToPlayer(cart.position, path)) corner = 1;
+            }
+            while (corner < path.corners.Length - 1 && FlatDistance(cart.position, path.corners[corner]) < 0.15f) corner++;
+            if (corner >= path.corners.Length) break;
+            var to = Flat(path.corners[corner] - cart.position);
+            if (to.magnitude < 0.02f) break;
+            speed = Mathf.MoveTowards(speed, t < 2.2f ? 0.5f : 3.2f, Time.deltaTime * 2f);
+            cart.position += to.normalized * Mathf.Min(speed * Time.deltaTime, to.magnitude);
+            var facing = Quaternion.RotateTowards(Quaternion.Euler(0f, cart.eulerAngles.y, 0f), Quaternion.LookRotation(to), 260f * Time.deltaTime);
+            // A loose wheel makes the whole thing shiver.
+            cart.rotation = facing * Quaternion.Euler(0f, 0f, (Mathf.PerlinNoise(Time.time * 14f, 3f) - 0.5f) * speed * 0.5f);
+            float k = Mathf.InverseLerp(0.4f, 2.4f, speed);
+            slow.volume = 0.9f * (1f - k);
+            fast.volume = k;
+            slow.pitch = 0.85f + speed * 0.1f;
+            fast.pitch = 0.8f + speed * 0.09f;
+            yield return null;
+        }
+
+        // Dead stop. Then nothing at all.
+        Destroy(slow.gameObject);
+        Destroy(fast.gameObject);
+        cart.rotation = Quaternion.Euler(0f, cart.eulerAngles.y, 0f);
+        Sfx.At("cartstop", cart.position + Vector3.up * 0.6f, 1f, 1f, 30f);
+        player.FlickerTorch(0.6f);
+        StartCoroutine(SolidWhenClear(cart, box));
+        yield return new WaitForSeconds(1.8f);
+        if (Alone) HUD.I.Say("...Who pushed that?", 3f);
+        yield return new WaitForSeconds(2f);
+    }
+
+    /// <summary>The trolley only becomes solid once the player is clear of it, so it can never trap them.</summary>
+    IEnumerator SolidWhenClear(Transform cart, Collider box)
+    {
+        while (FlatDistance(cart.position, player.transform.position) < 1f) yield return null;
+        box.enabled = true;
+    }
+
+    static float FlatDistance(Vector3 a, Vector3 b) { return Flat(a - b).magnitude; }
+
+    bool InView(Vector3 spot)
+    {
+        spot.y = 0.8f;
+        var v = player.cam.WorldToViewportPoint(spot);
+        return v.z > 0f && v.x > -0.1f && v.x < 1.1f && !Physics.Linecast(player.Eye, spot, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+    }
+
+    bool PathToPlayer(Vector3 spot, UnityEngine.AI.NavMeshPath path)
+    {
+        const int all = UnityEngine.AI.NavMesh.AllAreas;
+        return UnityEngine.AI.NavMesh.SamplePosition(spot, out var a, 1f, all)
+               && UnityEngine.AI.NavMesh.SamplePosition(player.transform.position, out var b, 1f, all)
+               && UnityEngine.AI.NavMesh.CalculatePath(a.position, b.position, all, path)
+               && path.status == UnityEngine.AI.NavMeshPathStatus.PathComplete && path.corners.Length > 1;
+    }
+
+    static float PathLength(UnityEngine.AI.NavMeshPath path)
+    {
+        float sum = 0f;
+        for (int i = 1; i < path.corners.Length; i++) sum += Vector3.Distance(path.corners[i - 1], path.corners[i]);
+        return sum;
     }
 
     class FallenCan { public Interactable thing; public Vector3 home; public Quaternion facing; }
@@ -736,14 +910,20 @@ public class GameDirector : MonoBehaviour
         monster.transform.SetPositionAndRotation(spot, Quaternion.LookRotation(-toHer));
         player.Teleport(me, Quaternion.LookRotation(toHer).eulerAngles.y);
         monster.faceLight.transform.position = spot - toHer * 0.75f + Vector3.up * 1.35f;
-        Sfx.At("breath", spot + Vector3.up * 1.6f, 1f);
+        Sfx.At("breath", spot + Vector3.up * 1.6f, 0.5f);
         yield return new WaitForSeconds(0.6f);
 
-        // She only stands there, watching.
+        // She only stands there, watching. Then she talks, in the thin shaking voice of an old woman.
+        monster.Hush();
         player.TorchCut = false;
         monster.faceLight.intensity = 0.35f;
-        Sfx.Flat("appear", 0.9f);
-        yield return new WaitForSeconds(1.3f);
+        var sting = Sfx.Flat("appear", 0.8f);
+        yield return new WaitForSeconds(1.1f);
+        for (float t = 0f; t < 1f && sting != null; t += Time.deltaTime / 0.5f) { sting.volume = Mathf.Lerp(0.8f, 0.12f, t); yield return null; }
+        yield return Speak("gr_1", "Oh... hello, dearie.", 0.35f);
+        yield return Speak("gr_2", "You are very late. We closed... in nineteen eighty-nine.", 0.45f);
+        yield return Speak("gr_3", "Come closer. I cannot see you, dearie. But I can hear you.", 0.6f);
+        yield return new WaitForSeconds(0.5f);
         for (int n = 0; n < 4; n++)
         {
             player.TorchCut = n % 2 == 0;
@@ -753,7 +933,7 @@ public class GameDirector : MonoBehaviour
         }
 
         // And then she is across the counter.
-        yield return JumpScare(0.8f, 0.25f);
+        yield return JumpScare(1.1f, 0.25f, "j_never", "You will never leave");
         player.TorchCut = true;
         monster.Vanish();
         HUD.I.Splash(0f, 0f);
@@ -765,9 +945,27 @@ public class GameDirector : MonoBehaviour
         drone.volume = droneWas;
         player.Frozen = false;
         yield return new WaitForSeconds(1.2f);
-        Sfx.At("iseeyou", spot + Vector3.up * 1.5f, 1f);
+        Sfx.Flat("g_hear", 1f);
         HUD.I.Say("...She was right there. And that receipt said 1989. It's 2026.", 5.5f);
         AfterCounter();
+    }
+
+    /// <summary>She says one line to your face. Her mouth follows the sound, and the light on her creeps up.</summary>
+    IEnumerator Speak(string clip, string words, float light)
+    {
+        var voice = Sfx.At(clip, monster.head.position, 1f, 1f, 40f);
+        float length = voice.clip.length, from = monster.faceLight.intensity;
+        HUD.I.Say("<i>" + words + "</i>", length);
+        var wave = new float[256];
+        for (float t = 0f; t < length - 0.3f; t += Time.deltaTime)
+        {
+            float loud = 0f;
+            if (voice != null) { voice.GetOutputData(wave, 0); foreach (float v in wave) loud += v * v; }
+            monster.Talk = Mathf.Lerp(monster.Talk, Mathf.Clamp01(Mathf.Sqrt(loud / wave.Length) * 4f), 1f - Mathf.Exp(-22f * Time.deltaTime));
+            monster.faceLight.intensity = Mathf.Lerp(from, light, t / length);
+            yield return null;
+        }
+        monster.Talk = 0f;
     }
 
     static Vector3 Flat(Vector3 v) { v.y = 0f; return v; }
@@ -777,7 +975,7 @@ public class GameDirector : MonoBehaviour
     {
         if (!done.Contains("receipt")) { if (done.Contains("printed")) Objective("Read the receipt", "receipt"); else CounterGoal(); }
         else if (!done.Contains("order")) Objective("There is another paper beside the till", "order");
-        else Objective("Get into the staff room.\n<size=26>The receipt has the code</size>", "door_staff");
+        else Objective("Get into the staff room", "door_staff");
     }
 
     /// <summary>A scrape, and then the shelf beside you throws its things on the floor one after another.</summary>
@@ -831,17 +1029,18 @@ public class GameDirector : MonoBehaviour
     {
         yield return new WaitForSeconds(0.4f);
         monster.Appear(spot, player.transform.position);
+        monster.Hush();
         float t = 0f;
         while (t < 14f)
         {
             t += Time.deltaTime;
-            if (dying || Now != Phase.Hunt) yield break;
+            if (dying || trapped || Now != Phase.Hunt) yield break;
             var v = player.cam.WorldToViewportPoint(monster.head.position);
             bool seen = v.z > 0f && v.x > 0.12f && v.x < 0.88f && v.y > 0f && v.y < 1f
                         && !Physics.Linecast(player.Eye, monster.head.position, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
             if (seen)
             {
-                Sfx.Flat("stinger", 0.9f);
+                GhostSpeaks("j_look", "Look at me", Sfx.Flat("stinger", 0.9f));
                 StartCoroutine(Shake(0.3f, 0.04f));
                 yield return new WaitForSeconds(0.45f);
                 player.TorchCut = true;
@@ -856,27 +1055,224 @@ public class GameDirector : MonoBehaviour
         monster.SendAway();
     }
 
-    IEnumerator WatchTape(Interactable i)
+    bool taping;
+
+    void WatchTape(Interactable i)
     {
         Once(i, false);
-        cctvApparition.gameObject.SetActive(true);
-        Sfx.At("static", i.transform.position, 0.8f);
-        HUD.I.Say("That's the shop floor, live. She's standing under the camera. Looking up.", 5f);
-        yield return new WaitForSeconds(4f);
-        Sfx.At("static", i.transform.position, 1f);
-        cctvApparition.gameObject.SetActive(false);
         HUD.I.ShowNote("Security log",
-            "Tape 3 of 3, tonight.\n\nIt shows you walking the aisles. In every frame there is someone one step behind you, " +
-            "copying the way you walk.\n\nThe last entry is written in a different hand:\n\n" +
-            "<b>Spare fuse is in the cold room. He still has it.</b>\n\nThere is a switch marked COLD ROOM RELEASE. You press it.",
-            true, () =>
+            "Tape 3 of 3.  <b>14 November 1989.</b>\n\nSomebody has written on the box:\n\n<b>Spare fuse is in the cold room. He still has it.</b>\n\n" +
+            "Under the desk there is a switch marked COLD ROOM RELEASE.\n\nYou press play.",
+            true, () => StartCoroutine(TheTape()), "log");
+    }
+
+    /// <summary>
+    /// The night camera from 1989: Denise carries a box into the cold room, a man shuts her in, and the door shakes until 03:17.
+    /// Then her face is against the lens, and she is halfway out of the screen.
+    /// </summary>
+    IEnumerator TheTape()
+    {
+        player.Frozen = true;
+        Objective("");
+        player.Teleport(new Vector3(8.5f, 0f, 18.75f), 0f);
+        Checkpoint();
+        var cam = player.cam.transform;
+        cam.localRotation = Quaternion.Euler(9f, 0f, 0f);
+        float fov = player.cam.fieldOfView, droneWas = drone.volume, glowWas = tapeGlow.intensity;
+        StartCoroutine(Zoom(fov * 0.6f, 1.5f));
+        drone.volume = 0.1f;
+        coldDoor.Set(false);
+
+        // The camera is turned on the cold room door, and only draws eight pictures a second, like an old tape.
+        taping = true;
+        var lens = cctvCamera.transform;
+        Vector3 lensWas = lens.position;
+        var lensTurn = lens.rotation;
+        lens.position = new Vector3(12.6f, 2.45f, 13.4f);
+        lens.LookAt(new Vector3(13.8f, 1.1f, 15.9f));
+        cctvCamera.enabled = false;
+        var lamp = new GameObject("Tape light").AddComponent<Light>();
+        lamp.type = LightType.Point;
+        lamp.color = new Color(0.75f, 1f, 0.7f);
+        lamp.range = 9f;
+        lamp.intensity = 4f;
+        lamp.transform.position = new Vector3(13.2f, 2.3f, 14.2f);
+        lamp.cullingMask = 1 << 0; // the shop floor, not the security room
+
+        var denise = cashier.transform;
+        var man = cctvApparition;
+        cashier.SetActive(true);
+        cashierHead.localRotation = Quaternion.identity;
+        man.gameObject.SetActive(true);
+        var dark = new MaterialPropertyBlock();
+        dark.SetColor("_BaseColor", new Color(0.05f, 0.05f, 0.06f));
+        foreach (var r in man.GetComponentsInChildren<Renderer>()) r.SetPropertyBlock(dark);
+        var box = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        Destroy(box.GetComponent<Collider>());
+        box.transform.SetParent(denise, false);
+        box.transform.localPosition = new Vector3(0f, 1.05f, 0.36f);
+        box.transform.localScale = new Vector3(0.42f, 0.3f, 0.32f);
+        box.GetComponent<Renderer>().material.color = new Color(0.45f, 0.33f, 0.2f);
+
+        bool rolling = true;
+        IEnumerator Frames()
+        {
+            while (rolling) { cctvCamera.Render(); yield return new WaitForSeconds(0.125f); }
+        }
+        StartCoroutine(Frames());
+        void Walk(Transform who, Vector3 a, Vector3 b, float t) { var p = Vector3.Lerp(a, b, Mathf.SmoothStep(0f, 1f, t)); who.SetPositionAndRotation(p, Quaternion.LookRotation(Flat(b - a))); }
+        IEnumerator Both(float seconds, Transform w1, Vector3 a1, Vector3 b1, Transform w2, Vector3 a2, Vector3 b2)
+        {
+            for (float t = 0f; t < 1f; t += Time.deltaTime / seconds)
             {
-                coldDoor.Set(true);
-                Checkpoint();
-                Objective("Take the fuse from the cold room", "fuse");
-                StartCoroutine(BehindYou(new Vector3(8.5f, 0, 17.4f)));
-                StartCoroutine(Haunt());
-            }, "log");
+                if (w1 != null) Walk(w1, a1, b1, t);
+                if (w2 != null) Walk(w2, a2, b2, t);
+                yield return null;
+            }
+        }
+
+        Sfx.Flat("static", 0.35f, 0.7f);
+        HUD.I.Say("<i>TAPE 3     14 NOV 1989     03:02</i>", 4f);
+        Walk(man, new Vector3(11.2f, 0f, 14.4f), new Vector3(11.3f, 0f, 14.4f), 0f);
+        yield return Both(3.6f, denise, new Vector3(11.4f, 0f, 15.1f), new Vector3(13.7f, 0f, 15.3f), null, default, default);
+        Sfx.Flat("creak", 0.25f, 0.8f);
+        coldDoor.Set(true);
+        yield return Both(2.2f, denise, new Vector3(13.7f, 0f, 15.3f), new Vector3(14f, 0f, 17.6f), man, new Vector3(11.3f, 0f, 14.4f), new Vector3(13.2f, 0f, 14.9f));
+        cashier.SetActive(false);
+        yield return Both(0.8f, man, new Vector3(13.2f, 0f, 14.9f), new Vector3(13.4f, 0f, 15.25f), null, default, default);
+        coldDoor.Set(false, true);
+        Sfx.Flat("slam", 0.4f, 0.8f);
+        HUD.I.Say("<i>03:09</i>", 2.5f);
+        yield return new WaitForSeconds(1f);
+        yield return Both(2.8f, man, new Vector3(13.4f, 0f, 15.25f), new Vector3(10.2f, 0f, 14.2f), null, default, default);
+        man.gameObject.SetActive(false);
+
+        // She hits the door from inside. It gets slower, and then it stops.
+        HUD.I.Say("<i>03:14</i>", 2.5f);
+        float gap = 0.32f;
+        for (int n = 0; n < 12; n++)
+        {
+            coldDoor.hinge.localRotation = Quaternion.Euler(0f, Random.Range(-2.5f, 0f), 0f);
+            Sfx.Flat("slam", Mathf.Lerp(0.35f, 0.12f, n / 11f), 0.75f);
+            yield return new WaitForSeconds(0.07f);
+            coldDoor.hinge.localRotation = Quaternion.identity;
+            yield return new WaitForSeconds(gap);
+            gap *= 1.15f;
+            if (n == 7) HUD.I.Say("<i>03:17</i>", 3f);
+        }
+        drone.volume = 0f;
+        yield return new WaitForSeconds(2.2f);
+
+        // Nothing moves. Then she is against the lens.
+        monster.Appear(lens.position + lens.forward * 1.2f - Vector3.up * 1.6f, lens.position);
+        monster.Hush();
+        monster.rig.headAt = lens.position + lens.forward * 0.3f;
+        monster.faceLight.transform.position = lens.position + lens.forward * 0.12f;
+        monster.faceLight.intensity = 0.55f;
+        rolling = false;
+        yield return null;
+        yield return null; // her face is in place once she has been posed
+        cctvCamera.Render();
+        Sfx.Flat("stinger", 0.8f);
+        Sfx.Flat("breath", 1f, 0.8f);
+        yield return new WaitForSeconds(1.6f);
+        monster.rig.headAt = null;
+        monster.faceLight.intensity = 0f;
+        monster.Vanish();
+        Destroy(lamp.gameObject);
+        Destroy(box);
+        lens.SetPositionAndRotation(lensWas, lensTurn);
+        taping = false;
+        coldDoor.Set(true);
+
+        // Snow, and she comes up through it.
+        var snow = new Texture2D(96, 72, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point };
+        var screenWas = tapeScreen.material.GetTexture("_BaseMap");
+        tapeScreen.material.SetTexture("_BaseMap", snow);
+        var snowing = StartCoroutine(Snow(snow, glowWas));
+        var hiss = Sfx.At("static", tapeScreen.transform.position, 1f, 0.8f);
+        yield return new WaitForSeconds(0.8f);
+        monster.Appear(new Vector3(8.5f, 0f, 19f), player.transform.position);
+        monster.rig.crawl = 1f;
+        monster.Hush();
+        Sfx.At("creak", tapeScreen.transform.position, 1f, 0.5f);
+        StartCoroutine(After(1.2f, () => Sfx.At("crack", tapeScreen.transform.position, 1f, 0.8f)));
+        yield return Crawl(3.2f, 1.02f, 23.2f, 1.02f, 22.05f);
+
+        // Halfway out. The player can move now.
+        GhostSpeaks("j_found", "I found you", Sfx.Flat("stinger", 1f), Sfx.Flat("scream", 1f, 0.9f));
+        StartCoroutine(Shake(0.35f, 0.04f));
+        StartCoroutine(Zoom(fov, 0.4f));
+        player.Frozen = false;
+        HUD.I.Say("Get out of the room. Now.", 3f);
+        Objective("Take the fuse from the cold room.\n<size=26>She is blind. She goes to every sound</size>", "fuse");
+        for (float t = 0f; t < 5f && !dying; t += Time.deltaTime)
+        {
+            // Stuck in the glass, reaching.
+            monster.transform.position = new Vector3(8.5f, 1.02f, 22.05f + Mathf.Sin(t * 9f) * 0.03f * Mathf.PerlinNoise(t * 3f, 0f));
+            yield return null;
+        }
+        StopCoroutine(snowing);
+        if (hiss != null) hiss.Stop();
+        bool inRoom = player.transform.position.z > 16.3f && player.transform.position.x > 6.8f && player.transform.position.x < 10.4f;
+        if (!dying && inRoom)
+        {
+            // Still here. She pulls herself out, drops to the floor and comes for you.
+            yield return Crawl(0.28f, 1.02f, 22.05f, 0.14f, 21.5f, false);
+            Sfx.At("slam", monster.head.position, 1f, 0.7f);
+            Sfx.At("splat", monster.head.position, 1f);
+            StartCoroutine(Shake(0.3f, 0.05f));
+            yield return monster.GetUp(1.6f);
+            Monster.Hear(player.transform.position, 100f);
+        }
+        else
+        {
+            // Gone. She slides back into the glass and the screen dies.
+            yield return Crawl(0.6f, 1.02f, 22.05f, 1.02f, 23.2f, false);
+            monster.Vanish();
+            Sfx.At("g_hear", tapeScreen.transform.position, 1f);
+            yield return new WaitForSeconds(3f);
+            if (!dying) monster.SendAway();
+        }
+        tapeScreen.material.SetTexture("_BaseMap", Texture2D.blackTexture);
+        tapeGlow.enabled = false;
+        drone.volume = droneWas;
+        StartCoroutine(After(14f, () => { if (!dying) HUD.I.Say("She can't see me. But the longer I run, the faster she gets. If I throw something, she'll go there.", 7f); }));
+        StartCoroutine(Haunt());
+    }
+
+    IEnumerator Zoom(float to, float seconds)
+    {
+        float from = player.cam.fieldOfView;
+        for (float t = 0f; t < 1f; t += Time.deltaTime / seconds) { player.cam.fieldOfView = Mathf.Lerp(from, to, Mathf.SmoothStep(0f, 1f, t)); yield return null; }
+        player.cam.fieldOfView = to;
+    }
+
+    IEnumerator Snow(Texture2D snow, float glow)
+    {
+        var dots = new Color32[snow.width * snow.height];
+        while (true)
+        {
+            for (int n = 0; n < dots.Length; n++) { byte v = (byte)(Random.value * Random.value * 235f); dots[n] = new Color32(v, v, (byte)(v * 0.9f), 255); }
+            snow.SetPixels32(dots);
+            snow.Apply();
+            tapeGlow.intensity = glow * Random.Range(1.4f, 3.2f);
+            yield return new WaitForSeconds(0.045f);
+        }
+    }
+
+    /// <summary>She drags herself from one height and depth to another, in pulls and not smoothly. The player cannot look away.</summary>
+    IEnumerator Crawl(float seconds, float y0, float z0, float y1, float z1, bool watch = true)
+    {
+        var cam = player.cam.transform;
+        for (float t = 0f; t < 1f; t += Time.deltaTime / seconds)
+        {
+            float pulls = t * 4f, e = (Mathf.Floor(pulls) + Mathf.SmoothStep(0f, 1f, pulls % 1f * 2.2f)) / 4f;
+            monster.transform.SetPositionAndRotation(new Vector3(8.5f, Mathf.Lerp(y0, y1, e), Mathf.Lerp(z0, z1, e)), Quaternion.Euler(0f, 180f, 0f));
+            if (watch) cam.rotation = Quaternion.Slerp(cam.rotation, Quaternion.LookRotation(monster.head.position - cam.position), 1f - Mathf.Exp(-4f * Time.deltaTime));
+            yield return null;
+        }
+        monster.transform.position = new Vector3(8.5f, y1, z1);
     }
 
     IEnumerator TakeFuse(Interactable i)
@@ -887,10 +1283,11 @@ public class GameDirector : MonoBehaviour
         Checkpoint();
         coldDoor.Set(false, true);
         monster.Appear(coldDoorOutside.position, player.transform.position);
+        trapped = true;
         Objective("");
         HUD.I.Say("His fingers are frozen round it. You have to break them.", 4f);
         yield return new WaitForSeconds(3f);
-        for (int n = 0; n < 7; n++)
+        for (int n = 0; n < 7 && trapped; n++)
         {
             Sfx.At("slam", coldDoor.transform.position, 0.9f, Random.Range(0.8f, 1.2f));
             StartCoroutine(Shake(0.15f, 0.025f));
@@ -898,13 +1295,64 @@ public class GameDirector : MonoBehaviour
             if (n == 1) { HUD.I.Say("<i>let me out let me out let me out</i>", 6f); Sfx.At("g_letmeout", coldDoor.transform.position, 1f, 1f, 30f); }
             yield return new WaitForSeconds(Mathf.Lerp(1.2f, 0.45f, n / 6f));
         }
-        HUD.I.Say("", 0f);
-        yield return new WaitForSeconds(2.5f);
-        Sfx.At("g_cold", player.Eye - player.cam.transform.forward, 1f);
-        yield return new WaitForSeconds(2.5f);
+        if (trapped) ColdGoal();
+
+        // She stays outside and the door stays shut until the player finds the number.
+        float next = 2.5f;
+        int said = 0;
+        for (float t = 0f; trapped; t += Time.deltaTime)
+        {
+            if (t > next)
+            {
+                next = t + Random.Range(8f, 14f);
+                if (said++ % 2 == 0) Sfx.At(said % 4 == 1 ? "g_cold" : "g_hear", player.Eye - player.cam.transform.forward, 1f);
+                else
+                {
+                    for (int n = 0; n < 3 && trapped; n++)
+                    {
+                        Sfx.At("slam", coldDoor.transform.position, 0.8f, Random.Range(0.8f, 1.2f));
+                        StartCoroutine(Shake(0.12f, 0.02f));
+                        yield return new WaitForSeconds(0.4f);
+                        t += 0.4f;
+                    }
+                }
+            }
+            // Help, but only for a player who is stuck.
+            if (t > 120f && done.Add("coldhint1")) HUD.I.Say(done.Contains("coldcard") ? "Who was here first? Who came last?" : "I'm not the first one locked in here. Somebody must have left something.", 5f);
+            yield return null;
+        }
+
+        // The knocking stops the moment the lock lets go. There is nobody behind it.
+        Objective("");
+        Sfx.At("beep", coldDoor.transform.position, 0.8f, 1.3f);
         monster.SendAway();
+        yield return new WaitForSeconds(1.2f);
         coldDoor.Set(true);
+        yield return new WaitForSeconds(1.2f);
+        HUD.I.Say("Nobody there.", 3f);
+        Checkpoint();
         Objective("Fit the fuse in the fuse box", "fusebox");
+    }
+
+    bool trapped;
+
+    static readonly string[] ColdNumbers = { "num_hang", "num_shelf", "num_wall", "coldtag" };
+
+    void ColdNumber(Interactable i, string title, string where, char digit)
+    {
+        Once(i, false);
+        HUD.I.ShowNote(title, where + "\n\n<size=90><b>" + digit + "</b></size>", true, ColdGoal);
+    }
+
+    /// <summary>What to do while locked in the cold room. It never says where anything is.</summary>
+    void ColdGoal()
+    {
+        if (!trapped) return;
+        int found = 0;
+        foreach (var n in ColdNumbers) if (done.Contains(n)) found++;
+        if (found == 0 && !done.Contains("coldcard")) Objective("The door is locked.\n<size=26>Search the cold room for a way out</size>");
+        else if (found < 4) Objective("Find a way out.\n<size=26>Numbers found: " + found + " of 4</size>");
+        else Objective(done.Contains("coldcard") ? "Open the door.\n<size=26>Who was here first?</size>" : "Open the door.\n<size=26>The order must matter</size>", "coldpad");
     }
 
     IEnumerator FitFuse()
@@ -927,23 +1375,26 @@ public class GameDirector : MonoBehaviour
     {
         Now = Phase.FinalChase;
         Checkpoint();
-        Objective("Stay alive until the shutter opens.  Then crouch under it", "goal_exit");
+        Objective("The shutter is loud, and she is coming to it.\n<size=26>Throw something far away, then run out when it is open</size>", "goal_exit");
         monster.SendAway();
-        monster.chaseSpeed = 4.8f;
-        monster.Hunt(Monster.State.Investigate);
-        Sfx.Flat("scream", 0.9f, 0.7f);
-        StartCoroutine(After(2.5f, () => { if (!dying && Now == Phase.FinalChase) Announce("pa_thanks", "Thank you for shopping at Corner Mart. The doors are closing. You are staying with us.", 9f); }));
-        yield return MoveShutter(2.95f, 14f);
+        monster.chaseFar = 4f;
+        GhostSpeaks("j_never", "You will never leave", Sfx.Flat("scream", 0.9f, 0.7f));
+        StartCoroutine(After(3.2f, () => { if (!dying && Now == Phase.FinalChase) Announce("pa_thanks", "Thank you for shopping at Corner Mart. The doors are closing. You are staying with us.", 9f); }));
+        yield return MoveShutter(shutterOpenY, 14f);
     }
 
-    /// <summary>Random scares between clues, so the store never feels safe.</summary>
+    /// <summary>Random scares between clues, so the store never feels safe. None comes back until all the others have been used.</summary>
     IEnumerator Haunt()
     {
+        var deck = new List<int>();
         while (Now == Phase.Hunt || Now == Phase.FinalChase)
         {
-            yield return new WaitForSeconds(Random.Range(16f, 34f));
-            if (dying || player.Hidden || player.Frozen || monster.Now == Monster.State.Chase || Now == Phase.Ended) continue;
-            switch (Random.Range(0, 6))
+            yield return new WaitForSeconds(Random.Range(12f, 24f));
+            if (dying || trapped || Busy || monster.Now != Monster.State.Patrol || Now == Phase.Ended) continue;
+            if (deck.Count == 0) for (int n = 0; n < 10; n++) deck.Add(n);
+            int pick = deck[Random.Range(0, deck.Count)];
+            deck.Remove(pick);
+            switch (pick)
             {
                 case 0:
                     Sfx.At(Random.value < 0.5f ? "g_behind" : "g_dontleave", player.Eye - player.cam.transform.right * 0.8f, 1f);
@@ -957,16 +1408,112 @@ public class GameDirector : MonoBehaviour
                 case 3:
                     yield return Apparition();
                     break;
-                case 5:
-                    if (!Busy) yield return ShelfEmpties();
-                    break;
                 case 4:
                     player.FlickerTorch(2f);
-                    Sfx.At("wetstep", player.transform.position - player.transform.forward * 1.5f, 1f);
-                    yield return new WaitForSeconds(0.5f);
-                    Sfx.At("wetstep", player.transform.position - player.transform.forward * 1.1f, 1f);
+                    for (int n = 0; n < 5; n++)
+                    {
+                        // Somebody walks up behind you, and stops.
+                        Sfx.At("walk" + (n * 3 + 1) % 10, player.transform.position - player.transform.forward * (3.6f - n * 0.65f) + player.transform.right * (n % 2 == 0 ? 0.2f : -0.2f), 1f, 0.9f);
+                        yield return new WaitForSeconds(0.62f);
+                    }
+                    break;
+                case 5:
+                    yield return ShelfEmpties();
+                    break;
+                case 6:
+                    // She is not where you thought she was.
+                    var back = player.transform.position - Flat(player.cam.transform.forward).normalized * 1.7f;
+                    if (Now == Phase.Hunt && Vector3.Distance(monster.transform.position, player.transform.position) > 9f
+                        && UnityEngine.AI.NavMesh.SamplePosition(back, out var spot, 0.4f, UnityEngine.AI.NavMesh.AllAreas)) yield return BehindYou(spot.position);
+                    break;
+                case 7:
+                    yield return HandsComing();
+                    break;
+                case 8:
+                    yield return BodyFalls();
+                    break;
+                case 9:
+                    BodyAppears();
                     break;
             }
+        }
+    }
+
+    /// <summary>How much free floor there is in front of the player, up to a length.</summary>
+    float ClearAhead(float length, out Vector3 way)
+    {
+        way = Flat(player.cam.transform.forward).normalized;
+        var from = player.transform.position; from.y = 0f;
+        return UnityEngine.AI.NavMesh.Raycast(from, from + way * length, out var hit, UnityEngine.AI.NavMesh.AllAreas) ? hit.distance : length;
+    }
+
+    /// <summary>Wet handprints come towards the player over the floor, one after another, with nobody making them.</summary>
+    IEnumerator HandsComing()
+    {
+        float far = ClearAhead(6f, out var way) - 0.3f;
+        if (far < 2.5f) yield break;
+        var feet = player.transform.position; feet.y = 0f;
+        var side = Vector3.Cross(Vector3.up, way);
+        float turn = Quaternion.LookRotation(-way).eulerAngles.y;
+        int n = 0;
+        for (float at = far; at > 0.7f; at -= 0.42f, n++)
+        {
+            if (dying) yield break;
+            var p = feet + way * at + side * (n % 2 == 0 ? 0.17f : -0.17f) + Vector3.up * (0.034f + n * 0.0004f);
+            var print = Instantiate(handPrint, p, Quaternion.Euler(90f, turn + Random.Range(-14f, 14f), 0f));
+            print.SetActive(true);
+            Destroy(print, 90f);
+            Sfx.At("wetstep", p, 1f, Random.Range(0.85f, 1.1f));
+            yield return new WaitForSeconds(Mathf.Lerp(0.16f, 0.6f, at / far));
+        }
+        yield return new WaitForSeconds(0.5f);
+        Sfx.At("breath", player.Eye + way * 0.4f, 1f, 0.8f);
+        player.FlickerTorch(1f);
+    }
+
+    /// <summary>One of the wrapped bodies drops out of the ceiling and stops in the player's face.</summary>
+    IEnumerator BodyFalls()
+    {
+        if (ClearAhead(2.6f, out var way) < 2.5f) yield break;
+        var model = GameObject.Find("Hanging");
+        if (model == null) yield break;
+        var foot = player.transform.position + way * 1.7f; foot.y = 0f;
+        var top = foot + Vector3.up * 3.4f;
+        var face = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
+        var body = Instantiate(model, foot + Vector3.up * 2.8f, face).transform;
+        Sfx.At("creak", top, 1f, 0.6f);
+        yield return new WaitForSeconds(0.8f);
+        for (float t = 0f; t < 1f; t += Time.deltaTime / 0.16f) { body.position = foot + Vector3.up * 2.8f * (1f - t * t); yield return null; }
+        Sfx.Flat("stinger", 0.9f);
+        Sfx.At("crack", foot + Vector3.up * 1.6f, 1f);
+        Sfx.At("g_letmeout", foot + Vector3.up * 1.6f, 1f);
+        StartCoroutine(Shake(0.3f, 0.04f));
+        var across = Vector3.Cross(Vector3.up, way);
+        for (float t = 0f; t < 5f && !dying; t += Time.deltaTime)
+        {
+            // It swings from the ceiling until it comes to rest.
+            var swing = Quaternion.AngleAxis(13f * Mathf.Exp(-0.7f * t) * Mathf.Sin(t * 4.2f), across);
+            body.SetPositionAndRotation(top - swing * Vector3.up * 3.4f, swing * Quaternion.Euler(0f, t * 25f, 0f) * face);
+            yield return null;
+        }
+        if (dying) { Destroy(body.gameObject); yield break; }
+        player.TorchCut = true;
+        Sfx.Flat("click", 0.5f, 0.7f);
+        yield return new WaitForSeconds(0.45f);
+        Destroy(body.gameObject);
+        if (!dying) player.TorchCut = false;
+    }
+
+    /// <summary>A body lies in an aisle that was empty before. It is never put down where the player is looking.</summary>
+    void BodyAppears()
+    {
+        foreach (var b in spareBodies)
+        {
+            var at = b.transform.position;
+            if (b.activeSelf || InView(at) || Vector3.Distance(at, player.transform.position) < 5f) continue;
+            b.SetActive(true);
+            Sfx.At("splat", at, 1f, 0.7f, 30f);
+            return;
         }
     }
 
@@ -981,7 +1528,8 @@ public class GameDirector : MonoBehaviour
         cashierHead.localRotation = Quaternion.identity;
         cashier.SetActive(true);
         player.FlickerTorch(0.9f);
-        Sfx.Flat("static", 0.6f);
+        Sfx.Flat("static", 0.3f);
+        Sfx.Flat("g_dontleave", 1f);
         yield return new WaitForSeconds(0.75f);
         cashier.SetActive(false);
     }
@@ -989,12 +1537,36 @@ public class GameDirector : MonoBehaviour
     // =====================================================================
     //  Hiding and dying
     // =====================================================================
+    Interactable scareLocker;
+
+    /// <summary>A locker is safe, unless she is close behind you. And one of them, once, is not empty.</summary>
     void TryHide(Interactable spot)
     {
-        bool seen = monster.Now == Monster.State.Chase && monster.CanSeePlayer()
-                    && Vector3.Distance(monster.transform.position, player.transform.position) < 6f;
+        bool close = monster.Now == Monster.State.Chase && Vector3.Distance(monster.transform.position, player.transform.position) < 6f;
+        if (!close && spot == scareLocker && (monster.Now != Monster.State.Dormant || !monster.Visible)) { scareLocker = null; StartCoroutine(NotEmpty(spot)); return; }
         player.Hide(spot);
-        if (seen) { HUD.I.Say("She saw you get in.", 2f); StartCoroutine(After(1.4f, () => { if (player.HidingIn == spot) Caught(); })); }
+        if (!close) return;
+        HUD.I.Say("She heard you get in.", 2f);
+        StartCoroutine(After(1.4f, () => { if (player.HidingIn == spot) Caught(); }));
+    }
+
+    IEnumerator NotEmpty(Interactable spot)
+    {
+        bool hunting = monster.Now != Monster.State.Dormant;
+        if (hunting) monster.Vanish();
+        player.Frozen = true;
+        player.Teleport(player.transform.position, Quaternion.LookRotation(Flat(spot.transform.position - player.transform.position)).eulerAngles.y);
+        Sfx.At("creak", spot.transform.position, 1f, 0.8f);
+        yield return new WaitForSeconds(0.7f);
+        yield return JumpScare(0.9f, 0.25f, "j_look", "Look at me");
+        player.TorchCut = true;
+        HUD.I.Splash(0f, 0f);
+        if (hunting) monster.SendAway(); else monster.Vanish();
+        yield return new WaitForSeconds(0.7f);
+        player.TorchCut = false;
+        player.FlickerTorch(0.8f);
+        player.Frozen = false;
+        HUD.I.Say("It's empty. ...It's empty.", 3f);
     }
 
     public void Caught()
@@ -1018,7 +1590,8 @@ public class GameDirector : MonoBehaviour
         if (Vector3.Distance(monster.transform.position, start) > 1.6f) monster.Appear(start + f.normalized * 1.1f, start);
         else monster.Appear(monster.transform.position, start);
 
-        yield return JumpScare(0.85f, 0.25f);
+        bool mine = Deaths % 2 == 0;
+        yield return JumpScare(1.4f, 0.25f, mine ? "j_mine" : "j_got", mine ? "You are mine" : "I have got you");
         HUD.I.Splash(1f, 0.8f);
         Sfx.Flat("splat", 1f);
         yield return new WaitForSeconds(0.25f);
@@ -1079,14 +1652,15 @@ public class GameDirector : MonoBehaviour
         Sfx.Flat("splat", 1f, 0.7f);
         HUD.I.Fade(1f, 0.15f);
         yield return new WaitForSeconds(0.6f);
-        HUD.I.Centre("<color=#8a1410>" + epitaph + "</color>");
+        HUD.I.Centre("<color=#8a1410>" + epitaph + "</color>" + (Lives > 0 ? "\n\n<size=30>" + (Lives == 1 ? "One life left" : Lives + " lives left") + "</size>" : ""));
         yield return new WaitForSeconds(3f);
+        if (Lives == 0) { yield return YourShift(); yield break; }
 
         HUD.I.Centre("");
         HUD.I.Splash(0f, 0f);
         player.TorchCut = false;
         player.Teleport(checkpoint, checkpointYaw);
-        if (player.Battery < 35f) player.AddBattery(35f - player.Battery);
+        if (player.Batteries == 0) player.AddBattery();
         monster.SendAway();
         player.Frozen = false;
         dying = false;
@@ -1094,8 +1668,69 @@ public class GameDirector : MonoBehaviour
         HUD.I.Say("11:52 p.m. No. You've done this already.", 4f);
     }
 
+    /// <summary>The last life is gone. The store opens again, and the player is the one behind the counter.</summary>
+    IEnumerator YourShift()
+    {
+        Now = Phase.Ended;
+        monster.Vanish();
+        heart.volume = drone.volume = 0f;
+        HUD.I.Centre("");
+        HUD.I.Splash(0f, 0f);
+        Objective("");
+        player.TorchCut = true;
+        cashier.SetActive(false);
+        showInDark.SetActive(false);
+        showAfterReveal.SetActive(false);
+        showAfterPower.SetActive(false);
+        foreach (var b in spareBodies) b.SetActive(false);
+        foreach (var l in emergencyLights) l.enabled = false;
+        SetMainPower(true);
+        probe.RenderProbe();
+        player.Teleport(new Vector3(15f, 0f, 2.2f), 0f);
+        yield return new WaitForSeconds(1f);
+        HUD.I.Fade(0f, 2f);
+        radio.pitch = 0.8f;
+        radio.Play();
+        Announce("pa_welcome", "Good evening, shoppers. Corner Mart will be closing in eight minutes. Please take your items to the checkout.", 8f);
+        yield return new WaitForSeconds(8.5f);
+        HUD.I.Say("You are standing behind the counter. You can't leave it.", 4f);
+        yield return new WaitForSeconds(4f);
+        radio.Stop();
+        for (int n = 0; n < 7; n++)
+        {
+            SetMainPower(n % 2 == 0);
+            Sfx.Flat("click", 0.4f);
+            yield return new WaitForSeconds(0.09f);
+        }
+        SetMainPower(false);
+        yield return JumpScare(1.4f, 0.22f, "j_never", "You will never leave");
+        HUD.I.Fade(1f, 0f);
+        monster.Vanish();
+        yield return new WaitForSeconds(0.8f);
+        HUD.I.Centre("<size=76><color=#8a1410><b>YOUR SHIFT STARTS NOW</b></color></size>\n\n<size=30>No lives left. The night begins again.</size>");
+        yield return new WaitForSeconds(5f);
+        UnityEngine.SceneManagement.SceneManager.LoadScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene().name);
+    }
+
+    /// <summary>Her voice in a jumpscare. The bang and scream hit first, then drop so the words are heard over them.</summary>
+    public void GhostSpeaks(string voice, string words, params AudioSource[] under) { StartCoroutine(SpeakOver(voice, words, under)); }
+
+    IEnumerator SpeakOver(string voice, string words, AudioSource[] under)
+    {
+        yield return new WaitForSeconds(0.35f);
+        Sfx.Flat(voice, 1f);
+        HUD.I.Say("<i>" + words.ToLower() + "</i>", 2f);
+        var full = System.Array.ConvertAll(under, s => s != null ? s.volume : 0f);
+        for (float t = 0f; t < 1f;)
+        {
+            t += Time.deltaTime / 0.12f;
+            for (int n = 0; n < under.Length; n++) if (under[n] != null) under[n].volume = full[n] * Mathf.Lerp(1f, 0.1f, t);
+            yield return null;
+        }
+    }
+
     /// <summary>Her face, from nowhere, filling the screen.</summary>
-    IEnumerator JumpScare(float seconds, float distance)
+    IEnumerator JumpScare(float seconds, float distance, string voice, string words)
     {
         var cam = player.cam.transform;
         var home = cam.localPosition;
@@ -1107,8 +1742,7 @@ public class GameDirector : MonoBehaviour
         monster.Appear(player.transform.position + f * 1.9f, player.transform.position);
         monster.transform.SetPositionAndRotation(new Vector3(player.transform.position.x, 0, player.transform.position.z) + f * 1.9f, Quaternion.LookRotation(-f));
         player.TorchCut = false;
-        Sfx.Flat("stinger", 1f);
-        Sfx.Flat("scream", 1f, 0.85f);
+        GhostSpeaks(voice, words, Sfx.Flat("stinger", 1f), Sfx.Flat("scream", 1f, 0.85f));
         HUD.I.Splash(0.45f, 0.35f);
 
         float fov = player.cam.fieldOfView;
@@ -1165,7 +1799,7 @@ public class GameDirector : MonoBehaviour
         Sfx.Flat("g_receipt", 1f);
         HUD.I.Say("<i>you forgot your receipt</i>", 3f);
         yield return new WaitForSeconds(2.6f);
-        Sfx.Flat("scream", 1f);
+        GhostSpeaks("j_mine", "You are mine", Sfx.Flat("scream", 1f));
         HUD.I.Splash(1f, 1f);
         yield return new WaitForSeconds(0.5f);
         hum.Stop();
@@ -1257,7 +1891,14 @@ public class GameDirector : MonoBehaviour
     {
         float from = shutter.position.y;
         var sound = Sfx.Loop("shutter", transform, 0.8f, false);
-        for (float t = 0; t < 1f; t += Time.deltaTime / seconds) { SetShutter(Mathf.Lerp(from, y, t)); yield return null; }
+        float next = 0f;
+        for (float t = 0; t < 1f; t += Time.deltaTime / seconds)
+        {
+            SetShutter(Mathf.Lerp(from, y, t));
+            // The motor calls her to the way out. Only a thrown thing keeps her off it for a while.
+            if (Now == Phase.FinalChase && !dying && Time.time > next) { next = Time.time + 1f; Monster.Hear(new Vector3(4.5f, 0f, 2.2f), 100f, false, true); }
+            yield return null;
+        }
         SetShutter(y);
         Destroy(sound.gameObject);
     }

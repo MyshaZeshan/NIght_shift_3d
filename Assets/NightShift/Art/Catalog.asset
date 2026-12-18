@@ -18,8 +18,8 @@ MonoBehaviour:
     price: 1.29
     meshes:
     - {fileID: 4300000, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
-    - {fileID: 2332003678116200818, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
-    - {fileID: -7190599470474875139, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: -6107967860476828180, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: 8708351296046710911, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
     materials:
     - {fileID: 2100000, guid: 3eefb2d59eba26a4a907b9db8d02bd60, type: 2}
     - {fileID: 2100000, guid: 9834f3a286d01654f820f35b20b04df0, type: 2}
@@ -29,9 +29,9 @@ MonoBehaviour:
     label: Beans
     price: 0.99
     meshes:
-    - {fileID: 2266521528799885924, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
-    - {fileID: -9008232362364175017, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
-    - {fileID: 5901634720723165855, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: 8641795385222458002, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: 453415588579856538, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: -2233034214590451887, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
     materials:
     - {fileID: 2100000, guid: c4d237b1c95088b4cbf0bc69f2589fb5, type: 2}
     - {fileID: 2100000, guid: 9834f3a286d01654f820f35b20b04df0, type: 2}
@@ -41,9 +41,9 @@ MonoBehaviour:
     label: Sweetcorn
     price: 1.09
     meshes:
-    - {fileID: -8648363760398731973, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
-    - {fileID: 6594524381608396614, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
-    - {fileID: -4276850362822003600, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: 8957084579260643829, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: -7029070660317856098, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: 5985157611077097134, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
     materials:
     - {fileID: 2100000, guid: de62c2eb3fa66a64e83ede4a3ffeb351, type: 2}
     - {fileID: 2100000, guid: 9834f3a286d01654f820f35b20b04df0, type: 2}
@@ -53,9 +53,9 @@ MonoBehaviour:
     label: Cat food
     price: 0.89
     meshes:
-    - {fileID: -632524134999655644, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
-    - {fileID: -2909638720066697987, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
-    - {fileID: -9132428166437713911, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: 6250346150206552922, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: -6023754630907482187, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: -2520914032463277679, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
     materials:
     - {fileID: 2100000, guid: 118a1f06d1c5ff647a2e0e8f02f05354, type: 2}
     - {fileID: 2100000, guid: 9834f3a286d01654f820f35b20b04df0, type: 2}
@@ -65,9 +65,9 @@ MonoBehaviour:
     label: Volt energy drink
     price: 2.49
     meshes:
-    - {fileID: 8387053109965147796, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
-    - {fileID: -9023723017150281732, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
-    - {fileID: -6042268475623486253, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: 3607839818358692469, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: 4014373405990467560, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: 6291951378410333980, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
     materials:
     - {fileID: 2100000, guid: a596f3a303174194897a3e4fe0df0231, type: 2}
     - {fileID: 2100000, guid: 9834f3a286d01654f820f35b20b04df0, type: 2}
@@ -77,7 +77,7 @@ MonoBehaviour:
     label: Pasta
     price: 1.79
     meshes:
-    - {fileID: -6992251992672924342, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: 5470884833131961846, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
     materials:
     - {fileID: 2100000, guid: 8912069712e5ef149a29894f58b27db5, type: 2}
     size: {x: 0.16, y: 0.25, z: 0.07}
@@ -85,7 +85,7 @@ MonoBehaviour:
     label: Rice
     price: 2.29
     meshes:
-    - {fileID: -8623106765280485063, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: -5502498875909522198, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
     materials:
     - {fileID: 2100000, guid: 79bc365dbc4eb384489cfafe14aa7e88, type: 2}
     size: {x: 0.15, y: 0.22, z: 0.08}
@@ -93,9 +93,9 @@ MonoBehaviour:
     label: Pasta sauce
     price: 2.79
     meshes:
-    - {fileID: 8759040623000038398, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
-    - {fileID: -9037032351261046912, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
-    - {fileID: -1577694513048075388, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: 2965896924341557561, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: 4390524248122550095, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: 1214187398931300989, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
     materials:
     - {fileID: 2100000, guid: 6351817376bca864cba0c32604fe1c1d, type: 2}
     - {fileID: 2100000, guid: 7effd91552433904881eb4c269532c57, type: 2}
@@ -105,7 +105,7 @@ MonoBehaviour:
     label: Honey ring cereal
     price: 3.99
     meshes:
-    - {fileID: -2027130850895271457, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: 5953393837211938, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
     materials:
     - {fileID: 2100000, guid: 40b01fe9e958cf541a5f3a469e9b1930, type: 2}
     size: {x: 0.195, y: 0.3, z: 0.065}
@@ -113,7 +113,7 @@ MonoBehaviour:
     label: Sea salt chips
     price: 1.99
     meshes:
-    - {fileID: 279253961633024331, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: -6485574725194362073, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
     materials:
     - {fileID: 2100000, guid: 4db8cfd3500dad842a977ef65bebd49d, type: 2}
     size: {x: 0.2, y: 0.27, z: 0.1}
@@ -121,7 +121,7 @@ MonoBehaviour:
     label: Onion chips
     price: 1.99
     meshes:
-    - {fileID: -2637742727722305697, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: 3417176612971019070, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
     materials:
     - {fileID: 2100000, guid: e22ef940034bde14c8732cddd3a41bee, type: 2}
     size: {x: 0.2, y: 0.27, z: 0.1}
@@ -129,7 +129,7 @@ MonoBehaviour:
     label: Chocolate chip cookies
     price: 2.49
     meshes:
-    - {fileID: -8314026990985047840, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: -27598586150951066, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
     materials:
     - {fileID: 2100000, guid: d7c51391321082547bda4df1a269ba3a, type: 2}
     size: {x: 0.21, y: 0.14, z: 0.06}
@@ -137,7 +137,7 @@ MonoBehaviour:
     label: Crackers
     price: 2.19
     meshes:
-    - {fileID: 2669444911345789523, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: -3642231546105431700, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
     materials:
     - {fileID: 2100000, guid: 62272fdaae0961d44b5abd0311160f72, type: 2}
     size: {x: 0.15, y: 0.2, z: 0.06}
@@ -145,7 +145,7 @@ MonoBehaviour:
     label: Dark chocolate
     price: 1.89
     meshes:
-    - {fileID: -6991514211213307869, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: 4560628714701889660, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
     materials:
     - {fileID: 2100000, guid: d037908445037414e812d445e202e71c, type: 2}
     size: {x: 0.085, y: 0.165, z: 0.018}
@@ -153,7 +153,7 @@ MonoBehaviour:
     label: Sliced bread
     price: 2.09
     meshes:
-    - {fileID: 4545638981545792222, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: -2751050245749498411, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
     materials:
     - {fileID: 2100000, guid: 930a46548515eb644925b25d535c3225, type: 2}
     size: {x: 0.27, y: 0.135, z: 0.12}
@@ -161,7 +161,7 @@ MonoBehaviour:
     label: Buns
     price: 2.39
     meshes:
-    - {fileID: 5974331952848131753, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: 4683050993167972704, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
     materials:
     - {fileID: 2100000, guid: 41df5ca4bb3667e45a6f4d7bc16358a3, type: 2}
     size: {x: 0.24, y: 0.11, z: 0.14}
@@ -169,9 +169,9 @@ MonoBehaviour:
     label: Strawberry jam
     price: 2.59
     meshes:
-    - {fileID: 8617732368589436008, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
-    - {fileID: -8700770617516362863, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
-    - {fileID: -4792197720178943030, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: -8258863419644607176, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: -2783113460613512079, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: -3611210054856459415, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
     materials:
     - {fileID: 2100000, guid: c4a1e11a88f81304d85375f5e77dcde8, type: 2}
     - {fileID: 2100000, guid: 43e2143aad3b71e42a1b1b2b99530fcb, type: 2}
@@ -181,9 +181,9 @@ MonoBehaviour:
     label: Honey
     price: 4.19
     meshes:
-    - {fileID: 1188886385771743180, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
-    - {fileID: -100226155489342396, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
-    - {fileID: -4579361497288795557, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: -2463263960725475979, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: -5952778221598226733, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: 1875071032516175644, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
     materials:
     - {fileID: 2100000, guid: e3323da46229a0947abd0e80b0b019ff, type: 2}
     - {fileID: 2100000, guid: cd0c488577fb959498357a33b0ac58ab, type: 2}
@@ -193,7 +193,7 @@ MonoBehaviour:
     label: Flour
     price: 1.49
     meshes:
-    - {fileID: 7420998922526685481, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: -4168786778085290004, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
     materials:
     - {fileID: 2100000, guid: f758595f92e207c418bee20dac233783, type: 2}
     size: {x: 0.12, y: 0.19, z: 0.085}
@@ -201,7 +201,7 @@ MonoBehaviour:
     label: Sugar
     price: 1.69
     meshes:
-    - {fileID: -428382764093064546, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: -6013047897008945564, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
     materials:
     - {fileID: 2100000, guid: bcdb6c83b3cdb7044a26488966825b7d, type: 2}
     size: {x: 0.11, y: 0.17, z: 0.08}
@@ -209,7 +209,7 @@ MonoBehaviour:
     label: Batteries
     price: 5.49
     meshes:
-    - {fileID: -4001752127549567469, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: -3200881265552625170, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
     materials:
     - {fileID: 2100000, guid: bb72a937380addd4aac2baa7ae92100b, type: 2}
     size: {x: 0.11, y: 0.15, z: 0.025}
@@ -217,7 +217,7 @@ MonoBehaviour:
     label: Light bulbs
     price: 3.29
     meshes:
-    - {fileID: 2271997306477497515, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: -5558272393872224211, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
     materials:
     - {fileID: 2100000, guid: a6258971706abc341a60d35a2e6d5ea3, type: 2}
     size: {x: 0.12, y: 0.12, z: 0.065}
@@ -225,7 +225,7 @@ MonoBehaviour:
     label: Candles
     price: 2.99
     meshes:
-    - {fileID: -2380035950931732866, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: 8402542698193105537, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
     materials:
     - {fileID: 2100000, guid: fe9357cdf7e7d6848a6f45a72c559ac6, type: 2}
     size: {x: 0.13, y: 0.18, z: 0.045}
@@ -233,7 +233,7 @@ MonoBehaviour:
     label: Tissues
     price: 1.59
     meshes:
-    - {fileID: 4307146203440853470, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: -2224120153771172391, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
     materials:
     - {fileID: 2100000, guid: 5e93382bd2e5b344db6fce9bd78d06c2, type: 2}
     size: {x: 0.23, y: 0.09, z: 0.12}
@@ -241,7 +241,7 @@ MonoBehaviour:
     label: Matches
     price: 0.59
     meshes:
-    - {fileID: 5453286041429607725, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: 113634729417895326, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
     materials:
     - {fileID: 2100000, guid: bcc8b34c3e8454340b04edcac7aeee5c, type: 2}
     size: {x: 0.11, y: 0.07, z: 0.03}
@@ -249,10 +249,10 @@ MonoBehaviour:
     label: Bleach
     price: 2.19
     meshes:
-    - {fileID: 6821922592741111138, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
-    - {fileID: -2197063812851967976, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
-    - {fileID: -7502376482265026848, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
-    - {fileID: 3125817461320125246, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: -4836943459546242173, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: -339007065624991799, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: -2283860880569243514, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: -8129714964790708472, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
     materials:
     - {fileID: 2100000, guid: f0f33baa44e40d34098a866d92f0c6a9, type: 2}
     - {fileID: 2100000, guid: f0f33baa44e40d34098a866d92f0c6a9, type: 2}
@@ -263,10 +263,10 @@ MonoBehaviour:
     label: Laundry wash
     price: 6.99
     meshes:
-    - {fileID: 6694137680241222316, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
-    - {fileID: 1361069133017814875, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
-    - {fileID: 5419975366462138401, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
-    - {fileID: 9164502546102068459, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: 5896640568750460985, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: -350059105607938105, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: 7764847386746101877, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: 4420109392823603471, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
     materials:
     - {fileID: 2100000, guid: 34fbfa668f1148c459a0c8a297133a4b, type: 2}
     - {fileID: 2100000, guid: 34fbfa668f1148c459a0c8a297133a4b, type: 2}
@@ -277,9 +277,9 @@ MonoBehaviour:
     label: Lemon cleaner
     price: 2.89
     meshes:
-    - {fileID: 7853339855712503829, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
-    - {fileID: 1340468770210526335, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
-    - {fileID: 5657131989369515301, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: -8117047036473356487, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: 5514607184364811787, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: 5185020592850039388, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
     materials:
     - {fileID: 2100000, guid: 082cb5606f808a9489bc05d9f1e5e689, type: 2}
     - {fileID: 2100000, guid: 3af54829345c07340bb86471a3ae0666, type: 2}
@@ -289,7 +289,7 @@ MonoBehaviour:
     label: Soap
     price: 0.99
     meshes:
-    - {fileID: -9071088852501914986, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: -7262841294939082711, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
     materials:
     - {fileID: 2100000, guid: f0d85565e64af1c4fb4e96a1ebd10936, type: 2}
     size: {x: 0.1, y: 0.065, z: 0.04}
@@ -297,7 +297,7 @@ MonoBehaviour:
     label: Dog food
     price: 8.49
     meshes:
-    - {fileID: 2476440830125305775, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: -7142737747119150236, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
     materials:
     - {fileID: 2100000, guid: a8dded0d08828e040948b208029b098f, type: 2}
     size: {x: 0.24, y: 0.32, z: 0.13}
@@ -305,9 +305,9 @@ MonoBehaviour:
     label: Milk
     price: 1.89
     meshes:
-    - {fileID: 6797432166351577388, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
-    - {fileID: 648449424512509983, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
-    - {fileID: -1917720144462013060, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: -8323822653158298191, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: 4665902296174465474, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: 150418561848576138, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
     materials:
     - {fileID: 2100000, guid: 43587cd9c9681d144b8dda6e47572dda, type: 2}
     - {fileID: 2100000, guid: eaffae1b44962e147823b741623fc71a, type: 2}
@@ -317,9 +317,9 @@ MonoBehaviour:
     label: Low fat milk
     price: 1.89
     meshes:
-    - {fileID: 5896006275298458181, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
-    - {fileID: -6609418937415547702, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
-    - {fileID: 4985913360915939861, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: -7543160280374590990, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: -833757670337763641, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: 5098721365138066675, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
     materials:
     - {fileID: 2100000, guid: 17d962480a93ac34cb1c7dcb93c9d3c8, type: 2}
     - {fileID: 2100000, guid: ab2fc73c4ec377a4eb6ee71a3e800277, type: 2}
@@ -329,9 +329,9 @@ MonoBehaviour:
     label: Orange juice
     price: 2.99
     meshes:
-    - {fileID: 6458189745627290261, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
-    - {fileID: 1565082854267217446, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
-    - {fileID: -529815936967749801, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: -4336375603807677592, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: 7327016902641534768, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: 5948068913089855748, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
     materials:
     - {fileID: 2100000, guid: e6021de300dc2e3409cc259f490b01b0, type: 2}
     - {fileID: 2100000, guid: d5869343881e7724290606ddd27e25d5, type: 2}
@@ -341,8 +341,8 @@ MonoBehaviour:
     label: Berry yogurt
     price: 0.79
     meshes:
-    - {fileID: -3721492635496407711, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
-    - {fileID: -7053530873109606706, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: 8222399331353290939, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: 347200462948980556, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
     materials:
     - {fileID: 2100000, guid: 3901d4301632e85499d08ccfb98620ef, type: 2}
     - {fileID: 2100000, guid: 60d1708fe4204d74c9bfa9ef4d5064fd, type: 2}
@@ -351,7 +351,7 @@ MonoBehaviour:
     label: Butter
     price: 2.69
     meshes:
-    - {fileID: 5798745439307438906, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: 1663360728483872604, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
     materials:
     - {fileID: 2100000, guid: 36b7650e74de2d14083b4daad94f3a3e, type: 2}
     size: {x: 0.13, y: 0.06, z: 0.07}
@@ -359,9 +359,9 @@ MonoBehaviour:
     label: Cola
     price: 1.99
     meshes:
-    - {fileID: 508617201801104423, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
-    - {fileID: 2159988727730927134, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
-    - {fileID: -6090615203347227443, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: 7372316271036856954, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: 3147208604830182077, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: 5063389700228662670, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
     materials:
     - {fileID: 2100000, guid: 799559020bf65cf4e859232ebdf82625, type: 2}
     - {fileID: 2100000, guid: b7628b2355ef5b847af1d5b7a3af5737, type: 2}
@@ -371,9 +371,9 @@ MonoBehaviour:
     label: Lemonade
     price: 1.99
     meshes:
-    - {fileID: -168890830680809542, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
-    - {fileID: 6927362456724545116, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
-    - {fileID: -3413405785297291946, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: 2982353487266811660, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: -7280280697756993266, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: 4785406402222973345, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
     materials:
     - {fileID: 2100000, guid: 310e9bf034728ec46bc98bf84804e467, type: 2}
     - {fileID: 2100000, guid: 5474e09e7f9332c4d8269ba09adae788, type: 2}
@@ -383,9 +383,9 @@ MonoBehaviour:
     label: Spring water
     price: 0.99
     meshes:
-    - {fileID: -2109391706233587832, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
-    - {fileID: 1477947245194847842, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
-    - {fileID: -5482433532128455862, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: -760636080316100347, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: -2946918931407954166, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: 1966802088388716903, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
     materials:
     - {fileID: 2100000, guid: a36da575aaa17324990e9d47ad470322, type: 2}
     - {fileID: 2100000, guid: 3c4242c73ee6f7141830974c720599b2, type: 2}
@@ -395,8 +395,8 @@ MonoBehaviour:
     label: Apple
     price: 0.45
     meshes:
-    - {fileID: -3065219354097129186, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
-    - {fileID: -5082287232260184641, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: -2173795196995164069, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: -1325963356019556151, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
     materials:
     - {fileID: 2100000, guid: a2a6a8fa22631464390e020c163a7c31, type: 2}
     - {fileID: 2100000, guid: 8050423ad61103348b4ffd84f36761b7, type: 2}
@@ -405,8 +405,8 @@ MonoBehaviour:
     label: Green apple
     price: 0.45
     meshes:
-    - {fileID: -2773990104863254262, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
-    - {fileID: 8607259239287311224, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: 433561593793995488, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: 4856880637664565420, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
     materials:
     - {fileID: 2100000, guid: 4eabbce75ce84154a96efba3582fda63, type: 2}
     - {fileID: 2100000, guid: 8050423ad61103348b4ffd84f36761b7, type: 2}
@@ -415,8 +415,8 @@ MonoBehaviour:
     label: Orange
     price: 0.55
     meshes:
-    - {fileID: 8350951068625842983, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
-    - {fileID: -8092617902841124620, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: 4305023906091874943, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: -8510163891364515093, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
     materials:
     - {fileID: 2100000, guid: 5b0db54a7227d6a42a5af1a7e4520ca2, type: 2}
     - {fileID: 2100000, guid: 8050423ad61103348b4ffd84f36761b7, type: 2}
@@ -425,8 +425,8 @@ MonoBehaviour:
     label: Lemon
     price: 0.4
     meshes:
-    - {fileID: 498220178668785469, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
-    - {fileID: 8001643269103916043, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: -4699628822836592588, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
+    - {fileID: 4927668371726885656, guid: 1f95b813bf59a0f458bd1a7e09a3750b, type: 2}
     materials:
     - {fileID: 2100000, guid: 6c4958535c8f13c4292a3326313af7fa, type: 2}
     - {fileID: 2100000, guid: 8050423ad61103348b4ffd84f36761b7, type: 2}

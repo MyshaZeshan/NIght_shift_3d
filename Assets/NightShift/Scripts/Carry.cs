@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-/// <summary>The shopping basket in act one, and the single throwable item after dark.</summary>
+/// <summary>The shopping basket in act one, and after dark three pockets of things to throw.</summary>
 public class Carry : MonoBehaviour
 {
     public ProductCatalog catalog;
@@ -9,8 +9,8 @@ public class Carry : MonoBehaviour
     public const int BasketSize = 14;
 
     readonly List<GameObject> inBasket = new List<GameObject>();
+    readonly List<int> pockets = new List<int>();
     GameObject held;
-    int heldProduct;
     float sway, raise;
     Vector3 basketHome;
 
@@ -19,10 +19,14 @@ public class Carry : MonoBehaviour
     public int Count => inBasket.Count;
     public float Total { get; private set; }
     public bool Full => inBasket.Count >= BasketSize;
-    public bool Holding => held != null;
+    public const int PocketSize = 3;
+    public bool PocketsFull => pockets.Count >= PocketSize;
+    /// <summary>Product numbers of what is carried. The last one is in the hand and is thrown first.</summary>
+    public IReadOnlyList<int> Pockets => pockets;
 
     void LateUpdate()
     {
+        if (held != null) held.SetActive(!GameDirector.I.player.Frozen); // out of the way in scares
         // The basket lags a little behind the view, so it feels like it has weight.
         sway = Mathf.Lerp(sway, Mathf.Sin(Time.time * 1.7f) * 1.2f, Time.deltaTime * 4f);
         if (basket == null || !basket.gameObject.activeSelf) return;
@@ -73,27 +77,43 @@ public class Carry : MonoBehaviour
         inBasket.Add(go);
     }
 
-    /// <summary>Takes one item in the hand, dropping whatever was there.</summary>
-    public void Hold(int product)
+    /// <summary>Puts one thing in a pocket, if there is room.</summary>
+    public bool Pocket(int product)
     {
-        if (held != null) Throw(0.6f);
-        heldProduct = product;
-        held = catalog.Make(product);
+        if (PocketsFull) return false;
+        pockets.Add(product);
+        ShowHand();
+        return true;
+    }
+
+    void ShowHand()
+    {
+        if (held != null) Destroy(held);
+        held = null;
+        if (pockets.Count == 0) return;
+        held = catalog.Make(pockets[pockets.Count - 1]);
         held.transform.SetParent(basket.parent, false);
         held.transform.localPosition = new Vector3(0.24f, -0.27f, 0.46f);
         held.transform.localRotation = Quaternion.Euler(8, 160, 6);
         Quiet(held);
     }
 
-    public void Drop() { if (held != null) Destroy(held); held = null; }
-
-    public void Throw(float power = 11f)
+    /// <summary>Throws what is in the hand. Returns false if the pockets are empty.</summary>
+    public bool Throw()
     {
-        if (held == null) return;
+        if (pockets.Count == 0) return false;
+        int product = pockets[pockets.Count - 1];
+        pockets.RemoveAt(pockets.Count - 1);
+        ShowHand();
+        Launch(product);
+        return true;
+    }
+
+    /// <summary>Throws any product out of the player's hand. It makes a noise where it lands.</summary>
+    public void Launch(int product, float power = 11f)
+    {
         var cam = basket.parent;
-        Destroy(held);
-        held = null;
-        var go = Loose(heldProduct, cam.position + cam.forward * 0.45f + cam.right * 0.1f);
+        var go = Loose(product, cam.position + cam.forward * 0.45f + cam.right * 0.1f);
         var body = go.GetComponent<Rigidbody>();
         body.linearVelocity = cam.forward * power + Vector3.up * (power * 0.16f);
         body.angularVelocity = Random.insideUnitSphere * 12f;

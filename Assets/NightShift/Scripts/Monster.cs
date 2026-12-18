@@ -1,7 +1,7 @@
 using UnityEngine;
 using UnityEngine.AI;
 
-/// <summary>Hunts by sight and sound. Cannot pass closed doors.</summary>
+/// <summary>She is blind. She goes to the last sound she heard, listens there, and catches whatever she touches.</summary>
 [RequireComponent(typeof(NavMeshAgent))]
 public class Monster : MonoBehaviour
 {
@@ -14,19 +14,25 @@ public class Monster : MonoBehaviour
     [Header("Behaviour")]
     public float patrolSpeed = 1.5f;
     public float investigateSpeed = 2.7f;
-    public float chaseSpeed = 4.4f;
-    public float sightRange = 13f;
-    public float catchDistance = 1.35f;
+    [Header("Chase: the closer she is, and the longer she hears you run, the faster she gets")]
+    public float chaseFar = 3.6f;
+    public float chaseNear = 5.2f;
+    public float chaseRage = 1.6f;
+    [Tooltip("Seconds of running until she is as fast as she can be.")] public float rageSeconds = 7f;
+    [Tooltip("How close she has to come to take you. She cannot see you, so this is a touch.")] public float touchDistance = 0.95f;
     public Transform[] patrolPoints;
 
     public State Now { get; private set; } = State.Dormant;
+    /// <summary>How far her mouth is open while she speaks, 0 to 1.</summary>
+    public float Talk { get; set; }
     public bool Visible => rig.gameObject.activeInHierarchy;
     public Transform head => rig.Head;
 
     NavMeshAgent agent;
     NavMeshPath path;
     AudioSource growl;
-    float lostFor, timer, hearingGrace, nextWords;
+    float timer, hearingGrace, nextWords, nextScream, luredUntil, rage, nextListen;
+    int throws;
     static readonly string[] Words = { "g_where", "g_hear", "g_stay", "g_dontleave" };
     int steps;
     Vector3 lastKnown;
@@ -53,11 +59,18 @@ public class Monster : MonoBehaviour
         if (d.sqrMagnitude > 0.01f) transform.rotation = Quaternion.LookRotation(d);
         rig.gameObject.SetActive(true);
         rig.headAt = null;
+        rig.crawl = 0f;
+        rage = 0f;
         faceLight.intensity = 0f;
         if (growl == null) { growl = Sfx.Loop("ghost", transform, 0.85f, true, 14f); growl.pitch = 0.9f; }
         growl.mute = false;
+        growl.volume = 0.85f;
+        Talk = 0f;
         Now = State.Dormant;
     }
+
+    /// <summary>Holds back her moaning so that her words can be heard.</summary>
+    public void Hush() { if (growl != null) growl.volume = 0.12f; }
 
     public void Vanish()
     {
@@ -72,7 +85,7 @@ public class Monster : MonoBehaviour
     {
         agent.enabled = true;
         Now = state;
-        lostFor = timer = 0f;
+        timer = 0f;
         lastKnown = Player.transform.position;
         if (state == State.Patrol) NextPatrolPoint();
     }
@@ -90,24 +103,44 @@ public class Monster : MonoBehaviour
         Hunt(State.Patrol);
     }
 
-    public static void Hear(Vector3 pos, float radius)
+    /// <summary>How far each sound carries, in metres.</summary>
+    public const float WalkNoise = 6f, RunNoise = 14f, ThrowNoise = 18f, BreathNoise = 3.5f;
+
+    /// <summary>
+    /// A sound at a place. If she is inside the radius she goes to where it was, never to where the player is now.
+    /// The newest sound wins, except that for a few seconds after a throw
+    /// she only listens to running and to other thrown things. Every throw fools her for a little less time.
+    /// </summary>
+    public static void Hear(Vector3 pos, float radius, bool thrown = false, bool machine = false)
     {
-        if (I == null || I.Now == State.Dormant || I.Now == State.Chase || Time.time < I.hearingGrace) return;
+        if (I == null || I.Now == State.Dormant || Time.time < I.hearingGrace) return;
         if (Vector3.Distance(pos, I.transform.position) > radius) return;
-        I.lastKnown = pos;
-        I.Now = State.Investigate;
+        if (!thrown && Time.time < I.luredUntil && (machine || radius < RunNoise)) return;
+        if (thrown)
+        {
+            I.luredUntil = Time.time + Mathf.Max(3.5f, 7.5f - 0.5f * I.throws++);
+            I.rage = 0f;
+        }
+        else I.luredUntil = 0f;
+        if (I.Now != State.Chase && !machine && Time.time > I.nextScream)
+        {
+            I.nextScream = Time.time + 12f;
+            if (thrown) Sfx.At("g_where", I.head.position, 1f, 1f, 30f);
+            else GameDirector.I.GhostSpeaks("j_found", "I found you", Sfx.At("scream", I.transform.position, 0.7f, 1.15f, 30f));
+        }
+        I.lastKnown = NavMesh.SamplePosition(pos, out var hit, 3f, NavMesh.AllAreas) ? hit.position : pos;
+        I.Now = State.Chase;
         I.timer = 0f;
+        I.agent.SetDestination(I.lastKnown);
     }
 
-    public bool CanSeePlayer()
+    bool Touching()
     {
         if (Player.Hidden) return false;
-        var eye = transform.position + Vector3.up * 1.9f;
-        var to = Player.Eye - eye;
-        float range = sightRange * (Player.TorchOn ? 1.3f : 0.75f) * (Player.Crouching ? 0.6f : 1f);
-        if (to.magnitude > range) return false;
-        if (to.magnitude > 2f && Vector3.Angle(transform.forward, to) > (Now == State.Chase ? 110f : 62f)) return false;
-        return !Physics.Linecast(eye, Player.Eye, out var hit, ~0, QueryTriggerInteraction.Ignore)
+        var to = Player.transform.position - transform.position; to.y = 0f;
+        if (to.magnitude > touchDistance) return false;
+        // Not through a shelf or a wall.
+        return !Physics.Linecast(transform.position + Vector3.up, Player.transform.position + Vector3.up, out var hit, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
                || hit.collider.GetComponentInParent<PlayerController>() != null;
     }
 
@@ -115,19 +148,6 @@ public class Monster : MonoBehaviour
     {
         Animate();
         if (Now == State.Dormant || Time.timeScale == 0f) return;
-
-        bool sees = CanSeePlayer();
-        if (sees)
-        {
-            if (Now != State.Chase)
-            {
-                Sfx.At("scream", transform.position, 0.7f, 1.15f, 30f);
-                Sfx.At("g_found", head.position, 1f, 1f, 30f);
-                Now = State.Chase;
-            }
-            lostFor = 0f;
-            lastKnown = Player.transform.position;
-        }
 
         // She talks to herself while she looks for you. It also tells you where she is.
         if (Now != State.Chase && Time.time > nextWords)
@@ -148,28 +168,67 @@ public class Monster : MonoBehaviour
                 if (Arrived()) { Now = State.Search; timer = 0f; }
                 break;
             case State.Chase:
-                agent.speed = chaseSpeed;
-                lostFor += Time.deltaTime;
-                // For a moment after losing sight she still knows where you went.
-                if (lostFor < 1.2f && !Player.Hidden) lastKnown = Player.transform.position;
-                agent.SetDestination(lastKnown);
-                if (lostFor > 1.5f && (Arrived() || lostFor > 7f)) { Now = State.Search; timer = 0f; }
+                // Straight to the sound. Her speed rises in a straight line as the gap closes, and again while she hears running,
+                // so nobody can simply outrun her. Only a thrown thing calms her down.
+                bool lured = Time.time < luredUntil;
+                rage = Mathf.Clamp01(rage + Time.deltaTime * (!lured && Player.Noise >= RunNoise ? 1f / rageSeconds : -0.08f));
+                Closeness = lured ? 0f : 1f - Mathf.Clamp01((Gap() - 1f) / (RunNoise - 1f));
+                agent.speed = Mathf.Lerp(chaseFar, chaseNear, Closeness) + chaseRage * rage;
+                timer += Time.deltaTime;
+                if (timer > 0.2f && Arrived() || timer > 14f) { Now = State.Search; timer = 0f; agent.ResetPath(); }
                 break;
             case State.Search:
-                agent.speed = investigateSpeed;
+                // She stands and listens, then feels her way around the spot.
+                agent.speed = patrolSpeed;
                 timer += Time.deltaTime;
-                if (Arrived())
+                if (timer > 2.5f && Arrived())
                 {
-                    var r = Random.insideUnitSphere * 4f; r.y = 0;
+                    var r = Random.insideUnitSphere * 3f; r.y = 0;
                     if (NavMesh.SamplePosition(lastKnown + r, out var hit, 1.5f, NavMesh.AllAreas)) agent.SetDestination(hit.position);
                 }
                 if (timer > 9f) NextPatrolPoint();
                 break;
         }
 
-        var flat = Player.transform.position - transform.position; flat.y = 0;
-        if (flat.magnitude < 5f) Player.FlickerTorch(0.2f);
-        if (sees && flat.magnitude < catchDistance) GameDirector.I.Caught();
+        // Once she is this close she hears you breathe. Standing still no longer helps.
+        if ((Now == State.Chase || Now == State.Search) && Time.time > nextListen)
+        {
+            nextListen = Time.time + 0.15f;
+            if (!Player.Hidden && Time.time > luredUntil && Gap() < BreathNoise)
+            {
+                lastKnown = Player.transform.position;
+                Now = State.Chase;
+                timer = 0f;
+                agent.SetDestination(lastKnown);
+            }
+        }
+
+        if (Gap() < 5f) Player.FlickerTorch(0.2f);
+        if (Touching()) GameDirector.I.Caught();
+    }
+
+    /// <summary>How close she is in a chase, 0 far to 1 touching. It drives her speed and the player's heartbeat.</summary>
+    public float Closeness { get; private set; }
+
+    float Gap() { var v = Player.transform.position - transform.position; v.y = 0f; return v.magnitude; }
+
+    /// <summary>Gets up off the floor, slowly, and starts to hunt.</summary>
+    public System.Collections.IEnumerator GetUp(float seconds)
+    {
+        // She stands up where her chest was, on the floor, not where her feet were.
+        var from = transform.position;
+        var to = from + Vector3.ProjectOnPlane(transform.forward, Vector3.up).normalized * 1.1f;
+        to.y = 0f;
+        if (NavMesh.SamplePosition(to, out var floor, 1.5f, NavMesh.AllAreas) && floor.position.y < 0.3f) to = floor.position;
+        for (float t = 0f; t < 1f && rig.crawl > 0f; t += Time.deltaTime / seconds)
+        {
+            rig.crawl = 1f - Mathf.SmoothStep(0f, 1f, t * 1.6f - 0.6f);
+            transform.position = Vector3.Lerp(from, to, Mathf.SmoothStep(0f, 1f, t));
+            yield return null;
+        }
+        rig.crawl = 0f;
+        transform.position = to;
+        Hunt(State.Patrol);
     }
 
     bool Arrived() { return !agent.pathPending && agent.remainingDistance < 0.6f; }
@@ -180,13 +239,13 @@ public class Monster : MonoBehaviour
         timer = 0f;
         Transform pick = null;
         float best = float.MaxValue;
-        // Wander, but drift towards the player so there is always pressure.
+        // She does not know where the player is. She only leans a little towards their side of the store, to keep up the pressure.
         for (int i = 0; i < 4; i++)
         {
             var p = patrolPoints[Random.Range(0, patrolPoints.Length)];
             if (Vector3.Distance(p.position, transform.position) < 2f) continue;
             if (!agent.CalculatePath(p.position, path) || path.status != NavMeshPathStatus.PathComplete) continue;
-            float d = Vector3.Distance(p.position, Player.transform.position) + Random.Range(0f, 9f);
+            float d = Vector3.Distance(p.position, Player.transform.position) * 0.4f + Random.Range(0f, 10f);
             if (d < best) { best = d; pick = p; }
         }
         if (pick != null) agent.SetDestination(pick.position);
@@ -199,9 +258,10 @@ public class Monster : MonoBehaviour
         rig.speed = agent.enabled ? agent.velocity.magnitude : 0f;
         rig.chasing = chasing;
         float d = Vector3.Distance(Player.Eye, transform.position);
-        bool watching = chasing || Now == State.Dormant && d < 9f;
-        rig.lookAt = watching ? Player.Eye : (Vector3?)null;
-        rig.jawOpen = rig.headAt.HasValue ? 38f : chasing ? 24f : 5f + 4f * Mathf.Sin(Time.time * 1.7f);
+        // Hunting, her face turns to the sound and not to you.
+        rig.lookAt = Now == State.Dormant ? d < 9f ? Player.Eye : (Vector3?)null
+                   : chasing || Now == State.Search ? lastKnown + Vector3.up * 1.2f : null;
+        rig.jawOpen = rig.headAt.HasValue ? 38f : chasing ? 24f : 5f + 4f * Mathf.Sin(Time.time * 1.7f) + 22f * Talk;
         if (rig.Steps != steps)
         {
             steps = rig.Steps;

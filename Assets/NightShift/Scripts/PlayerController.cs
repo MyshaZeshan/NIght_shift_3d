@@ -12,20 +12,25 @@ public class PlayerController : MonoBehaviour
     [Header("Speeds (metres per second)")]
     public float walkSpeed = 2.7f;
     public float runSpeed = 5.3f;
-    public float crouchSpeed = 1.4f;
     public float mouseSensitivity = 0.09f;
 
     [Header("Torch")]
-    public float batteryDrainPerSecond = 0.35f;
+    [Tooltip("Seconds of light from one battery.")] public float secondsPerBattery = 150f;
+    public const int MaxBatteries = 4;
 
     public bool Frozen { get; set; }
     /// <summary>Cuts the beam for a moment without switching the torch off. Used by scares.</summary>
     public bool TorchCut { get; set; }
     public bool HasTorch { get; private set; }
     public bool TorchOn => torch.enabled;
-    public float Battery { get; private set; } = 100f;
+    /// <summary>Charge of the battery in the torch, 0 to 100.</summary>
+    public float Battery { get; private set; }
+    /// <summary>All batteries, counting the one in the torch. They are light, and the last thing left to throw.</summary>
+    public int Batteries { get; private set; }
     public float Stamina { get; private set; } = 1f;
-    public bool Crouching { get; private set; }
+    /// <summary>How far the player can be heard right now, in metres. Standing still is silent.</summary>
+    public float Noise => Time.time < noiseUntil ? noise : 0f;
+    float noise, noiseUntil;
     public Interactable HidingIn { get; private set; }
     public bool Hidden => HidingIn != null;
     public Vector3 Eye => cam.transform.position;
@@ -33,12 +38,15 @@ public class PlayerController : MonoBehaviour
     CharacterController body;
     float pitch, fall, stride, baseIntensity, flickerUntil, eyeHeight = 1.65f;
     bool winded, torchWasOn;
+    int lastStep, foot = 1;
     float close = 1f;
     Interactable target;
 
     void Awake()
     {
         body = GetComponent<CharacterController>();
+        body.height = 1.8f;
+        body.center = Vector3.up * 0.9f;
         body.minMoveDistance = 0f; // otherwise slow movement is ignored at very high frame rates
         baseIntensity = torch.intensity;
         torch.enabled = false;
@@ -59,12 +67,12 @@ public class PlayerController : MonoBehaviour
 
         var keys = Keyboard.current;
         if (keys.fKey.wasPressedThisFrame && HasTorch) ToggleTorch();
-        if (keys.eKey.wasPressedThisFrame)
+        if (keys.eKey.wasPressedThisFrame || Mouse.current.leftButton.wasPressedThisFrame)
         {
             if (Hidden) LeaveHiding();
             else if (target != null) GameDirector.I.Use(target);
         }
-        if (Mouse.current.leftButton.wasPressedThisFrame && !Hidden) carry.Throw();
+        if (Mouse.current.rightButton.wasPressedThisFrame && !Hidden && !carry.Throw()) ThrowBattery();
     }
 
     void Look()
@@ -83,22 +91,13 @@ public class PlayerController : MonoBehaviour
             (k.wKey.isPressed ? 1 : 0) - (k.sKey.isPressed ? 1 : 0));
         input = Vector2.ClampMagnitude(input, 1f);
 
-        bool wantsCrouch = k.leftCtrlKey.isPressed || k.cKey.isPressed;
-        // Stay crouched when something is overhead, such as a half-raised shutter.
-        if (!wantsCrouch && Crouching)
-            wantsCrouch = Physics.SphereCast(transform.position + Vector3.up * 0.5f, 0.28f, Vector3.up, out _, 1.1f,
-                                             Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
-        Crouching = wantsCrouch;
-        body.height = Crouching ? 1f : 1.8f;
-        body.center = Vector3.up * body.height / 2f;
-
         bool moving = input.sqrMagnitude > 0.01f;
         if (Stamina <= 0f) winded = true;
         if (Stamina > 0.35f) winded = false;
-        bool running = moving && !Crouching && !winded && input.y > 0 && k.leftShiftKey.isPressed;
+        bool running = moving && !winded && input.y > 0 && k.leftShiftKey.isPressed;
         Stamina = Mathf.Clamp01(Stamina + Time.deltaTime * (running ? -0.16f : 0.12f));
 
-        float speed = Crouching ? crouchSpeed : running ? runSpeed : walkSpeed;
+        float speed = running ? runSpeed : walkSpeed;
         fall = body.isGrounded ? -1f : fall - 15f * Time.deltaTime;
         var v = (transform.right * input.x + transform.forward * input.y) * speed;
         v.y = fall;
@@ -110,13 +109,18 @@ public class PlayerController : MonoBehaviour
             if (stride > (running ? 2.1f : 1.5f))
             {
                 stride = 0f;
-                Sfx.At("step", transform.position, Crouching ? 0.12f : running ? 0.9f : 0.4f, Random.Range(0.85f, 1.15f));
-                if (!Crouching) Monster.Hear(transform.position, running ? 13f : 4.5f);
+                // Recorded shoes on tiles: left, right, and never the same step twice in a row.
+                lastStep = (lastStep + Random.Range(1, 10)) % 10;
+                foot = -foot;
+                Sfx.At((running ? "run" : "walk") + lastStep, transform.position + transform.right * 0.2f * foot,
+                       running ? 1f : 0.65f, Random.Range(0.95f, 1.05f));
+                noise = running ? Monster.RunNoise : Monster.WalkNoise;
+                noiseUntil = Time.time + 0.7f;
+                Monster.Hear(transform.position, noise);
             }
         }
 
-        float targetEye = Crouching ? 0.85f : 1.65f;
-        eyeHeight = Mathf.MoveTowards(eyeHeight, targetEye, Time.deltaTime * 4f);
+        eyeHeight = Mathf.MoveTowards(eyeHeight, 1.65f, Time.deltaTime * 4f);
         float bob = moving ? Mathf.Sin(stride * Mathf.PI * 1.3f) * (running ? 0.05f : 0.025f) : 0f;
         cam.transform.localPosition = new Vector3(0, eyeHeight + bob, 0);
     }
@@ -136,8 +140,25 @@ public class PlayerController : MonoBehaviour
     }
 
     // ---- Torch ----
-    public void GiveTorch() { HasTorch = true; SetTorch(true); }
-    public void AddBattery(float amount) { Battery = Mathf.Min(100f, Battery + amount); }
+    public void GiveTorch() { HasTorch = true; Batteries = 2; Battery = 100f; SetTorch(true); }
+
+    public void AddBattery()
+    {
+        if (Batteries >= MaxBatteries) return;
+        if (Batteries++ == 0) { Battery = 100f; SetTorch(true); }
+    }
+
+    /// <summary>With nothing else left, the batteries are thrown: spares first, then the one in the torch.</summary>
+    void ThrowBattery()
+    {
+        if (!HasTorch || Batteries == 0) return;
+        Batteries--;
+        carry.Launch(carry.catalog.IndexOf("battery"));
+        if (Batteries > 0) return;
+        Battery = 0f;
+        SetTorch(false);
+        HUD.I.Say("That was the last battery. I can't see anything.", 4f);
+    }
     public void FlickerTorch(float seconds) { flickerUntil = Time.time + seconds; }
     void ToggleTorch() { SetTorch(!torch.enabled); }
 
@@ -150,7 +171,24 @@ public class PlayerController : MonoBehaviour
     void UpdateTorch()
     {
         if (!torch.enabled) return;
-        Battery = Mathf.Max(0f, Battery - batteryDrainPerSecond * Time.deltaTime);
+        Battery = Mathf.Max(0f, Battery - 100f / secondsPerBattery * Time.deltaTime);
+        if (Battery <= 0f)
+        {
+            Batteries--;
+            if (Batteries > 0)
+            {
+                Battery = 100f;
+                FlickerTorch(0.9f);
+                Sfx.Flat("click", 0.6f);
+                HUD.I.Say(Batteries == 1 ? "New battery in. That's the last one." : "New battery in.", 3f);
+            }
+            else
+            {
+                SetTorch(false);
+                HUD.I.Say("The torch is dead. I need batteries.", 4f);
+                return;
+            }
+        }
         bool unstable = Time.time < flickerUntil || Battery < 12f;
         float target01 = unstable ? Mathf.PerlinNoise(Time.time * 18f, 0f) > 0.45f ? 1f : 0.08f : 1f;
         // The beam dims as she gets close, which also stops her face being washed out.
@@ -159,7 +197,6 @@ public class PlayerController : MonoBehaviour
         float reach = Physics.SphereCast(cam.transform.position, 0.12f, cam.transform.forward, out var wallHit, 4f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) ? wallHit.distance + 0.12f : 4f;
         close = Mathf.Lerp(close, Mathf.Clamp(reach * reach / 11f, 0.05f, 1f), 1f - Mathf.Exp(-12f * Time.deltaTime));
         torch.intensity = TorchCut ? 0f : close * near * baseIntensity * target01 * Mathf.Lerp(0.45f, 1f, Battery / 40f);
-        if (Battery <= 0f) SetTorch(false);
     }
 
     // ---- Hiding ----

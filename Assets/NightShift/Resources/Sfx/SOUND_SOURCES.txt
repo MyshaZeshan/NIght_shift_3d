@@ -9,5 +9,16 @@ https://opengameart.org/content/ghost
 https://opengameart.org/content/ambient-horror
 https://opengameart.org/content/i-see-you-voice
 https://opengameart.org/content/girly-scream  (offered under several licences, CC0 chosen)
-The spoken lines (files starting with pa_, c_ and g_) were made with the Windows voice Microsoft Zira and then processed.
+The spoken lines (files starting with pa_, c_, g_, gr_ and j_) were made with the Windows voice Microsoft Zira and then processed.
+The g_ and j_ lines also use growls from 80-cc0-creature-sfx.
 Before selling the game, replace them with recordings of a real person or check Microsoft's terms for this voice.
+
+The cart (cartroll, cartslow, cartstop) and the footsteps (walk0-9, run0-9) were cut from these recordings on freesound.org.
+Each page listed the licence CC0 on 17 December 2026.
+
+https://freesound.org/s/71511/
+https://freesound.org/s/218329/
+https://freesound.org/s/853652/
+https://freesound.org/s/183993/
+https://freesound.org/s/170506/
+https://freesound.org/s/170501/

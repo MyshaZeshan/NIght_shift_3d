@@ -22,6 +22,10 @@ public class HUD : MonoBehaviour
     RawImage blood, paper;
     readonly Image[] cells = new Image[5];
     Text batteryText;
+    readonly Image[] slots = new Image[Carry.PocketSize];
+    readonly Text[] slotText = new Text[Carry.PocketSize];
+    Text throwText, noiseText, livesText;
+    readonly Image[] lives = new Image[GameDirector.MaxLives];
     GameObject notePanel, padPanel, slits;
     readonly List<Image> dots = new List<Image>();
     Interactable[] things = new Interactable[0];
@@ -127,7 +131,7 @@ public class HUD : MonoBehaviour
         var key = Img("Key", promptBox, Bone);
         Place(key.rectTransform, 0, 0.5f, 34, 0, 42, 42);
         promptKey = Txt("E", key.transform, Main, 28, TextAnchor.MiddleCenter, 0.5f, 0.5f, 0, 0, 42, 42, new Color(0.06f, 0.06f, 0.06f), false);
-        promptKey.text = "E";
+        promptKey.text = "E"; // left click works too
         promptText = Txt("Text", promptBox, Main, 29, TextAnchor.MiddleLeft, 0, 0.5f, 520, 0, 900, 50);
     }
 
@@ -175,7 +179,25 @@ public class HUD : MonoBehaviour
             cells[i] = Img("Cell", inner.transform, Bone);
             Place(cells[i].rectTransform, 0, 0.5f, 12 + i * 18.5f, 0, 15, 22);
         }
-        batteryText = Txt("Percent", r, Main, 25, TextAnchor.MiddleLeft, 0, 0.5f, 225, 0, 100, 40);
+        batteryText = Txt("Batteries", r, Main, 27, TextAnchor.MiddleLeft, 0, 0.5f, 225, 0, 100, 40);
+
+        livesText = Txt("Lives", play, Main, 25, TextAnchor.MiddleRight, 1, 1, -(170 + lives.Length * 40), -62, 200, 36);
+        for (int i = 0; i < lives.Length; i++)
+        {
+            lives[i] = Img("Life", play, Blood, dotSprite);
+            Place(lives[i].rectTransform, 1, 1, -70 - (lives.Length - 1 - i) * 40, -62, 28, 28);
+        }
+
+        // What is left to throw, and how much noise the player is making.
+        for (int i = 0; i < Carry.PocketSize; i++)
+        {
+            var slot = Img("Pocket", play, new Color(0.02f, 0.02f, 0.025f, 0.88f));
+            Place(slot.rectTransform, 1, 0, -150 - (Carry.PocketSize - 1 - i) * 178, 90, 170, 64);
+            slots[i] = slot;
+            slotText[i] = Txt("Thing", slot.transform, Main, 27, TextAnchor.MiddleCenter, 0.5f, 0.5f, 0, 0, 166, 60);
+        }
+        throwText = Txt("Throw hint", play, Main, 26, TextAnchor.MiddleRight, 1, 0, -325, 146, 520, 36, Bone);
+        noiseText = Txt("Noise", play, Main, 27, TextAnchor.MiddleCenter, 0.5f, 0, 0, 84, 500, 32);
 
         staminaBack = Img("Stamina back", play, new Color(0, 0, 0, 0.5f));
         Place(staminaBack.rectTransform, 0.5f, 0, 0, 52, 364, 10);
@@ -250,8 +272,26 @@ public class HUD : MonoBehaviour
         stamina.rectTransform.sizeDelta = new Vector2(360f * p.Stamina, 6);
         stamina.color = p.Stamina < 0.3f ? Blood : Bone;
         statusGroup.alpha = p.HasTorch && running ? p.TorchOn ? 1f : 0.5f : 0f;
-        batteryText.text = Mathf.CeilToInt(p.Battery) + "%";
-        bool low = p.Battery < 20f;
+        batteryText.text = p.Batteries == 0 ? "empty" : "x " + p.Batteries;
+        bool low = p.Battery < 20f && p.Batteries <= 1;
+        bool hunting = p.HasTorch && running;
+        var pockets = p.carry.Pockets;
+        livesText.text = hunting ? "LIVES" : "";
+        for (int i = 0; i < lives.Length; i++)
+        {
+            lives[i].enabled = hunting;
+            lives[i].color = i < G.Lives ? new Color(0.8f, 0.12f, 0.08f) : new Color(1f, 1f, 1f, 0.14f);
+        }
+        for (int i = 0; i < slots.Length; i++)
+        {
+            slots[i].gameObject.SetActive(hunting);
+            slotText[i].text = i < pockets.Count ? p.carry.catalog.products[pockets[i]].label : "-";
+            slotText[i].color = i == pockets.Count - 1 ? new Color(0.95f, 0.75f, 0.35f) : Bone;
+        }
+        throwText.text = !hunting ? "" : pockets.Count > 0 ? "Right click   throw" : p.Batteries > 1 ? "Right click   throw a battery" : p.Batteries == 1 ? "Right click   throw your LAST battery" : "Nothing left to throw";
+        throwText.color = hunting && pockets.Count == 0 && p.Batteries <= 1 ? new Color(0.9f, 0.32f, 0.26f) : Bone;
+        noiseText.text = !hunting || p.Hidden || speech.text.Length > 0 ? "" : p.Noise > 10f ? "LOUD   heard from 14 m" : p.Noise > 0f ? "Footsteps   heard from 6 m" : "Silent";
+        noiseText.color = p.Noise > 10f ? new Color(0.9f, 0.32f, 0.26f) : p.Noise > 0f ? Bone : Dim;
         for (int i = 0; i < 5; i++)
         {
             cells[i].enabled = p.Battery > i * 20f && (!low || Mathf.Repeat(Time.time, 0.8f) > 0.3f);
@@ -430,7 +470,7 @@ public class HUD : MonoBehaviour
             page = (page + (k.dKey.wasPressedThisFrame ? 1 : notebook.Count - 1)) % notebook.Count;
             ShowPage();
         }
-        else if (k.eKey.wasPressedThisFrame || k.escapeKey.wasPressedThisFrame || k.tabKey.wasPressedThisFrame) CloseNote();
+        else if (k.eKey.wasPressedThisFrame || Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame || k.escapeKey.wasPressedThisFrame || k.tabKey.wasPressedThisFrame) CloseNote();
     }
 
     public void CloseNote()

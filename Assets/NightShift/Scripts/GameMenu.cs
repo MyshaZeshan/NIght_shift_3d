@@ -88,8 +88,10 @@ public class GameMenu : MonoBehaviour
     void Controls()
     {
         Clear("CONTROLS", "");
-        info.text = "W A S D      Walk\nMouse         Look around\nShift           Run.  Fast, but she hears it\nCtrl or C     Crouch.  Silent\n" +
-                    "E                 Pick up, open, read, hide\nLeft click     Throw what you hold.  She goes to the noise\nF                 Torch\nTab             Read your notes again\nEsc             Pause";
+        info.text = "W A S D      Walk\nMouse         Look around\nShift           Run.  Fast, but she hears it from far away\n" +
+                    "E or left click   Pick up, open, read, hide\nRight click    Throw.  She goes to the noise\nF                 Torch\nTab             Read your notes again\nEsc             Pause\n\n" +
+                    "She is blind.  She hears walking from 6 metres, running from 14\nand thrown things from 18.  The longer you run, the faster she gets.\nOnly a thrown thing stops a chase.  You have 3 lives." +
+                    "\nYou can carry 3 things.  After that you throw your batteries.";
         Add("Back", Main);
         Select(0);
     }

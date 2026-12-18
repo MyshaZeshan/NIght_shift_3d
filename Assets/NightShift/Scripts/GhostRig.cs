@@ -19,6 +19,8 @@ public class GhostRig : MonoBehaviour
     /// <summary>While set, the whole body is moved so the face is exactly here. Used for the jumpscare.</summary>
     public Vector3? headAt;
     public float jawOpen;
+    /// <summary>0 is upright. 1 is flat on her front with her face up, pulling herself along by her hands.</summary>
+    public float crawl;
 
     public Transform Head => face;
     /// <summary>Goes up as she travels, so the drag of the dress can be heard.</summary>
@@ -55,8 +57,8 @@ public class GhostRig : MonoBehaviour
         // ---- Body: she hangs a little above the floor and leans into the chase ----
         float lean = 13f * grab * Mathf.Clamp01(fast) + 4f * fast;
         transform.localPosition = home + Vector3.up * (0.03f + 0.025f * Mathf.Sin(clock * 1.4f));
-        transform.localRotation = Quaternion.Euler(lean, 0f, Mathf.Sin(clock * 0.9f) * 1.5f);
-        chest.localRotation = Quaternion.Euler(6f * grab, Mathf.Sin(clock * 0.7f) * 3f, 0f);
+        transform.localRotation = Quaternion.Euler(Mathf.Lerp(lean, 84f, crawl), 0f, Mathf.Sin(clock * 0.9f) * 1.5f * (1f - crawl));
+        chest.localRotation = Quaternion.Euler(6f * grab - 30f * crawl, Mathf.Sin(clock * 0.7f) * 3f, 0f);
 
         // ---- Cloth and hair trail behind, each piece a little later than the one above it ----
         for (int i = 0; i < skirt.Length; i++)
@@ -74,6 +76,14 @@ public class GhostRig : MonoBehaviour
             upperArm[i].localRotation = Quaternion.Euler(sway * 3f - (i == 0 ? 78f : 62f) * grab, side * -14f * grab, side * -6f * grab);
             foreArm[i].localRotation = Quaternion.Euler(sway * 2f + (i == 0 ? 8f : -18f) * grab + claw * 10f * grab, 0f, 0f);
             hand[i].localRotation = Quaternion.Euler((-25f + claw * 50f) * grab, claw * 20f, 0f);
+            if (crawl > 0f)
+            {
+                // One hand reaches out while the other pulls.
+                float pull = Mathf.Sin(clock * 3.1f + i * Mathf.PI);
+                upperArm[i].localRotation = Quaternion.Slerp(upperArm[i].localRotation, Quaternion.Euler(-128f - 34f * pull, side * -10f, 0f), crawl);
+                foreArm[i].localRotation = Quaternion.Slerp(foreArm[i].localRotation, Quaternion.Euler(-8f + 26f * pull, 0f, 0f), crawl);
+                hand[i].localRotation = Quaternion.Slerp(hand[i].localRotation, Quaternion.Euler(-30f - claw * 40f, 0f, 0f), crawl);
+            }
         }
 
         // ---- Head: tilted when she watches, with a broken twitch ----
@@ -87,6 +97,8 @@ public class GhostRig : MonoBehaviour
         float twitch = Mathf.PerlinNoise(clock * 5f, 1f) > 0.68f ? Mathf.PerlinNoise(clock * 45f, 2f) - 0.5f : 0f;
         float tilt = lunging ? 0f : Mathf.Lerp(0f, 17f, look) * (1f - 0.6f * grab);
         neck.localRotation = Quaternion.Euler(Mathf.Lerp(16f, pitch, look), yaw * look + twitch * 12f, tilt + twitch * (lunging ? 14f : 42f));
+
+        if (crawl > 0f) neck.localRotation = Quaternion.Slerp(neck.localRotation, Quaternion.Euler(-68f, twitch * 14f, 14f + twitch * 40f), crawl);
 
         // ---- The scream: the mouth stretches further than it should ----
         jawNow = Mathf.Lerp(jawNow, jawOpen, 1f - Mathf.Exp(-18f * dt));

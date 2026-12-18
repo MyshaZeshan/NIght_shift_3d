@@ -469,6 +469,39 @@ public static partial class StoreBuilder
         Item(r, "fuse", "Take the fuse from his hand", new Vector3(14.85f, 0.12f, 20.35f), new Vector3(0.07f, 0.07f, 0.2f), yellow, 0.5f);
         Lamp(r, "Cold glow", new Vector3(14, 2.6f, 20), new Color(0.92f, 0.95f, 0.86f), 1.0f, 5.5f);
         WallSplat(r, new Vector3(13.2f, 1.2f, 21.88f), 1.6f, 0);
+        // The way out once the door has slammed: a card on the shelf, the tag on his wrist, and a keypad beside the door.
+        var card = Group("Cold card", r);
+        card.position = new Vector3(11.812f, 1.45f, 20.7f);
+        Sheet(card, "ColdCard", Vector3.zero, 0.26f, 0.335f, -90);
+        Halo(card.gameObject, 0.5f);
+        Tag(card.gameObject, "coldcard", "Read the card");
+        // Three more numbers: on one of the wrapped bodies, on the end of the shelf, and low on the back wall.
+        // The game writes a new digit on each of them every night.
+        var ink = new Color(0.33f, 0.08f, 0.06f);
+        var hang = Clue(r, "num_hang", "Look at the tag", "NumHang", new Vector3(13.9f, 1.3f, 19.85f), 0.13f, 0.18f, 180);
+        var shelfNumber = Clue(r, "num_shelf", "Look at the cardboard", "NumShelf", new Vector3(11.5f, 0.85f, 17.985f), 0.17f, 0.17f, 0);
+        var wall = Clue(r, "num_wall", "Look at the wall", null, new Vector3(12.5f, 0.55f, Back - 0.125f), 0.33f, 0.4f, 0);
+        var digits = new List<Renderer>
+        {
+            Digit(hang.GetChild(0), "Hang", new Vector3(0f, -0.08f, -0.002f), new Vector2(0.75f, 0.53f), ink),
+            Digit(shelfNumber.GetChild(0), "Shelf", new Vector3(0f, 0f, -0.002f), new Vector2(0.8f, 0.8f), ink),
+            Digit(wall, "Wall", Vector3.zero, new Vector2(0.4f, 0.4f), new Color(0.3f, 0.02f, 0.02f)),
+        };
+        var label = Group("Repair tag", r);
+        label.position = new Vector3(14.9f, 0.1f, 20.97f);
+        var tagSheet = Sheet(label, "RepairTag", Vector3.zero, 0.2f, 0.106f, 0);
+        tagSheet.transform.localRotation = Quaternion.Euler(78, 15, 0);
+        digits.Add(Digit(tagSheet.transform, "Tag", new Vector3(0.18f, -0.13f, -0.002f), new Vector2(0.25f, 0.47f), ink));
+        dir.coldDigits = digits.ToArray();
+        Halo(label.gameObject, 0.42f);
+        Tag(label.gameObject, "coldtag", "Read the tag on his wrist");
+        var release = Group("Cold room keypad", r);
+        release.position = new Vector3(DoorX[2] + Gap / 2 + 0.3f, 1.35f, D + 0.12f);
+        Box("Pad", Vector3.zero, new Vector3(0.17f, 0.25f, 0.04f), rubber, release, false);
+        for (int i = 0; i < 12; i++) Box("Pad key", new Vector3((i % 3 - 1) * 0.045f, 0.03f - i / 3 * 0.038f, 0.023f), new Vector3(0.032f, 0.026f, 0.01f), metal, release, false);
+        Box("Pad light", new Vector3(0, 0.09f, 0.022f), new Vector3(0.1f, 0.016f, 0.01f), ledRed, release, false);
+        Halo(release.gameObject, 0.45f);
+        Tag(release.gameObject, "coldpad", "Use the keypad");
 
         var fb = Box("Fuse box", new Vector3(23.92f, 1.5f, 9), new Vector3(0.14f, 0.7f, 0.5f), metal, story);
         Box("Warning label", new Vector3(23.845f, 1.65f, 9), new Vector3(0.01f, 0.14f, 0.2f), yellow, story, false);
@@ -485,6 +518,29 @@ public static partial class StoreBuilder
 
         var pad = Box("Shutter keypad", new Vector3(6.5f, 1.4f, 0.63f), new Vector3(0.22f, 0.32f, 0.05f), rubber, story);
         Tag(pad, "shutterpad", "Enter the code");
+
+        // ---- Bloody hands, and bodies that are not there until they are ----
+        handMat = Cutout("HandPrint", Print("HandPrint"));
+        Hand(r, new Vector3(12.8f, 1.35f, D + 0.112f), 180, 12); Hand(r, new Vector3(12.55f, 1.1f, D + 0.112f), 180, -20); Hand(r, new Vector3(12.75f, 0.75f, D + 0.112f), 180, 6);
+        Hand(r, new Vector3(12.8f, 1.2f, D - 0.112f), 0, -15); Hand(r, new Vector3(12.5f, 0.8f, D - 0.112f), 0, 10);
+        Hand(r, new Vector3(4.15f, 1.1f, D - 0.112f), 0, 18); Hand(r, new Vector3(4.4f, 0.7f, D - 0.112f), 0, 35);
+        Hand(r, new Vector3(23.985f, 1.35f, 8.3f), 90, -8); Hand(r, new Vector3(23.985f, 1.05f, 8.05f), 90, 14);
+        Hand(r, new Vector3(11.35f, 1.15f, 15.115f), 0, 8); Hand(r, new Vector3(17.6f, 0.9f, 15.115f), 0, -12);
+        // Dragged into the cold room.
+        for (int i = 0; i < 9; i++) Splat(r, new Vector3(R(13.7f, 14.3f), 0.0125f + i * 0.0005f, 15.4f + i * 0.45f), R(0.5f, 0.9f));
+        var hand = Prim(PrimitiveType.Quad, "Hand print", Vector3.zero, new Vector3(0.26f, 0.26f, 1), handMat, story, false);
+        hand.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
+        dir.handPrint = hand;
+        var bodies = new List<GameObject>();
+        foreach (var at in new[] { new Vector4(6.7f, 0, 13.4f, 20), new Vector4(18.6f, 0, 7.4f, 200), new Vector4(21.8f, 0, 12.4f, 160), new Vector4(2.8f, 0, 8.6f, 340) })
+        {
+            var g = Group("Spare body", story);
+            Corpse(g, Vector3.zero, at.w, white);
+            Splat(g, new Vector3(0, 0.026f, 0), 2.1f);
+            g.position = new Vector3(at.x, 0, at.z);
+            bodies.Add(g.gameObject);
+        }
+        dir.spareBodies = bodies.ToArray();
 
         // ---- After power returns: much more blood ----
         var pw = Group("Appears after power", story);
@@ -543,6 +599,42 @@ public static partial class StoreBuilder
         var q = Prim(PrimitiveType.Quad, "Blood", at, Vector3.one * size, bloodMat, p, false);
         q.transform.localRotation = Quaternion.Euler(90, R(0, 360), 0);
         q.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
+    }
+
+    static Material handMat;
+
+    /// <summary>A bloody handprint on a wall. "yaw" is the direction you look in to see it.</summary>
+    static void Hand(Transform p, Vector3 at, float yaw, float roll)
+    {
+        var q = Prim(PrimitiveType.Quad, "Hand print on wall", at, new Vector3(0.25f, 0.25f, 1), handMat, p, false);
+        q.transform.localRotation = Quaternion.Euler(0, yaw, roll);
+        q.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
+    }
+
+    static Transform Clue(Transform p, string id, string prompt, string picture, Vector3 at, float w, float h, float yaw)
+    {
+        var g = Group(id, p);
+        g.position = at;
+        if (picture != null) Sheet(g, picture, Vector3.zero, w, h, yaw);
+        else g.localRotation = Quaternion.Euler(0, yaw, 0);
+        Halo(g.gameObject, 0.42f);
+        Tag(g.gameObject, id, prompt);
+        return g;
+    }
+
+    /// <summary>A handwritten digit on top of a picture. The game chooses which digit.</summary>
+    static Renderer Digit(Transform on, string name, Vector3 local, Vector2 size, Color ink)
+    {
+        var m = Cutout("Digit" + name, AssetDatabase.LoadAssetAtPath<Texture2D>(ArtDir.Replace("/Art", "") + "/Resources/Digits/8.png"));
+        m.SetColor("_BaseColor", ink);
+        m.SetFloat("_Smoothness", 0.2f);
+        var q = Prim(PrimitiveType.Quad, "Digit " + name, Vector3.zero, Vector3.one, m, on, false);
+        q.transform.localPosition = local;
+        q.transform.localRotation = Quaternion.identity;
+        q.transform.localScale = new Vector3(size.x, size.y, 1f);
+        var r = q.GetComponent<Renderer>();
+        r.shadowCastingMode = ShadowCastingMode.Off;
+        return r;
     }
 
     static void WallSplat(Transform p, Vector3 at, float size, float yaw)
@@ -694,11 +786,12 @@ public static partial class StoreBuilder
         ir.transform.SetParent(dir.showAfterReveal.transform, true);
         dir.cctvCamera = cam;
 
-        var mon = Box("Monitor", new Vector3(8.5f, 1.12f, 21.5f), new Vector3(0.9f, 0.68f, 0.35f), rubber, dir.showAfterReveal.transform);
-        var face = Prim(PrimitiveType.Quad, "Monitor screen", new Vector3(8.5f, 1.12f, 21.315f), new Vector3(0.78f, 0.58f, 1), ScreenMat("CctvScreen", rt), dir.showAfterReveal.transform, false);
+        var mon = Box("Monitor", new Vector3(8.5f, 1.2f, 21.5f), new Vector3(1.2f, 0.88f, 0.4f), rubber, dir.showAfterReveal.transform);
+        var face = Prim(PrimitiveType.Quad, "Monitor screen", new Vector3(8.5f, 1.2f, 21.294f), new Vector3(1.04f, 0.74f, 1), ScreenMat("CctvScreen", rt), dir.showAfterReveal.transform, false);
         face.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
         Tag(mon, "monitor", "Watch the tape");
-        Lamp(dir.showAfterReveal.transform, "Monitor glow", new Vector3(8.5f, 1.2f, 20.7f), new Color(0.5f, 0.9f, 0.7f), 0.6f, 3.5f);
+        dir.tapeScreen = face.GetComponent<Renderer>();
+        dir.tapeGlow = Lamp(dir.showAfterReveal.transform, "Monitor glow", new Vector3(8.5f, 1.2f, 20.7f), new Color(0.5f, 0.9f, 0.7f), 0.6f, 3.5f);
 
         var ghost = Person("Figure on camera", null, out var head);
         ghost.transform.SetPositionAndRotation(new Vector3(14.2f, 0, 10.2f), Quaternion.identity);

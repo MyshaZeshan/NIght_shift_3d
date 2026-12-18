@@ -15,7 +15,7 @@ public static class Sfx
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void Reset() { clips = new Dictionary<string, AudioClip>(); }
 
-    public static void At(string name, Vector3 pos, float volume = 1f, float pitch = 1f, float range = 25f)
+    public static AudioSource At(string name, Vector3 pos, float volume = 1f, float pitch = 1f, float range = 25f)
     {
         var go = new GameObject("sfx_" + name);
         go.transform.position = pos;
@@ -24,9 +24,10 @@ public static class Sfx
         s.pitch = pitch;
         s.Play();
         UnityEngine.Object.Destroy(go, s.clip.length / Mathf.Max(0.1f, pitch) + 0.1f);
+        return s;
     }
 
-    public static void Flat(string name, float volume = 1f, float pitch = 1f)
+    public static AudioSource Flat(string name, float volume = 1f, float pitch = 1f)
     {
         var go = new GameObject("sfx_" + name);
         var s = go.AddComponent<AudioSource>();
@@ -34,6 +35,7 @@ public static class Sfx
         s.pitch = pitch;
         s.Play();
         UnityEngine.Object.Destroy(go, s.clip.length / Mathf.Max(0.1f, pitch) + 0.1f);
+        return s;
     }
 
     public static AudioSource Loop(string name, Transform parent, float volume, bool spatial, float range = 20f)

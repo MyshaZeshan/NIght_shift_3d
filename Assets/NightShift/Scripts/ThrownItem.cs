@@ -9,6 +9,6 @@ public class ThrownItem : MonoBehaviour
     {
         if (c.relativeVelocity.magnitude < 1.5f || hits++ > 2) return;
         Sfx.At("clatter", transform.position, hits == 1 ? 1f : 0.4f, Random.Range(0.85f, 1.2f));
-        if (hits == 1) Monster.Hear(transform.position, 17f);
+        if (hits == 1) Monster.Hear(transform.position, Monster.ThrowNoise, true);
     }
 }
