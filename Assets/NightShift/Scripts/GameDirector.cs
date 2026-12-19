@@ -44,6 +44,7 @@ public class GameDirector : MonoBehaviour
     public GameObject handPrint;
     public GameObject[] spareBodies;
     [Tooltip("Where the cold room digits are written: hanging tag, shelf, wall, repair tag.")] public Renderer[] coldDigits;
+    public Transform repairMan, coldCard, coldHang, coldShelf, coldWall;
 
     [Header("CCTV and ending")]
     public Camera cctvCamera;
@@ -119,6 +120,7 @@ public class GameDirector : MonoBehaviour
 
     IEnumerator Start()
     {
+        PlaceColdClues();
         player.Frozen = true;
         Cursor.lockState = CursorLockMode.Locked;
         Cursor.visible = false;
@@ -334,8 +336,8 @@ public class GameDirector : MonoBehaviour
                 });
                 break;
             case "num_hang": ColdNumber(i, "A tag on a string", "It is tied to one of the wrapped ones, where nobody would look.", ColdCode[0]); break;
-            case "num_shelf": ColdNumber(i, "Torn cardboard", "Stuck to the end of the shelf.", ColdCode[1]); break;
-            case "num_wall": ColdNumber(i, "On the wall", "Written low down, by someone who could no longer stand.", ColdCode[2]); break;
+            case "num_shelf": ColdNumber(i, "Torn cardboard", "Stuck to the shelf.", ColdCode[1]); break;
+            case "num_wall": ColdNumber(i, "On the wall", "Written with a finger, by someone whose hand was shaking.", ColdCode[2]); break;
             case "coldpad":
                 HUD.I.Keypad("COLD ROOM RELEASE", ColdCode, () => trapped = false);
                 break;
@@ -1336,6 +1338,45 @@ public class GameDirector : MonoBehaviour
 
     bool trapped;
 
+    /// <summary>
+    /// Every night the clues are somewhere else. Each stays on the kind of thing the riddle names: a hanging body,
+    /// the shelf, a wall and the man on the floor.
+    /// </summary>
+    void PlaceColdClues()
+    {
+        // The man on the floor, with the fuse and his tag: in the corner, by the right wall, or along the back wall.
+        var (place, turn) = Random.Range(0, 3) switch
+        {
+            0 => (new Vector3(15.6f, 0f, 21.2f), 0f),
+            1 => (new Vector3(16.2f, 0f, 18.1f), -20f),
+            _ => (new Vector3(13.7f, 0f, 21.1f), -110f),
+        };
+        repairMan.SetPositionAndRotation(place, Quaternion.Euler(0f, turn, 0f));
+
+        // Any of the four wrapped bodies, on the side towards the door or the side away from it.
+        int body = Random.Range(0, 4);
+        bool away = Random.value < 0.5f;
+        coldHang.SetPositionAndRotation(new Vector3(12.9f + body, Random.Range(1.45f, 1.52f), 18.4f + body % 2 * 1.1f + (away ? 0.22f : -0.22f)), Quaternion.Euler(0f, away ? 0f : 180f, 0f));
+
+        // The card and the number share the shelf, one on each half. The number can also be on the end of it.
+        bool near = Random.value < 0.5f;
+        float Half(bool first) => first ? Random.Range(18.35f, 19.4f) : Random.Range(20.1f, 21.2f);
+        coldCard.position = new Vector3(11.812f, Random.Range(0.8f, 1.6f), Half(near));
+        if (Random.value < 0.3f) coldShelf.SetPositionAndRotation(new Vector3(11.5f, Random.Range(0.5f, 1.6f), 17.985f), Quaternion.identity);
+        else coldShelf.SetPositionAndRotation(new Vector3(11.815f, Random.Range(0.45f, 1.6f), Half(!near)), Quaternion.Euler(0f, -90f, 0f));
+
+        // On the back wall, the right wall, or beside the door.
+        float y = Random.Range(0.95f, 1.65f);
+        var (from, way) = Random.Range(0, 3) switch
+        {
+            0 => (new Vector3(Random.value < 0.5f ? 12.2f : Random.Range(14.3f, 16.3f), y, 20.8f), Vector3.forward),
+            1 => (new Vector3(15.9f, y, Random.Range(17f, 20.4f)), Vector3.right),
+            _ => (new Vector3(Random.Range(16f, 16.4f), y, 17.2f), Vector3.back),
+        };
+        if (Physics.Raycast(from, way, out var wall, 2.5f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+            coldWall.SetPositionAndRotation(wall.point + wall.normal * 0.012f, Quaternion.LookRotation(-wall.normal));
+    }
+
     static readonly string[] ColdNumbers = { "num_hang", "num_shelf", "num_wall", "coldtag" };
 
     void ColdNumber(Interactable i, string title, string where, char digit)
@@ -1601,7 +1642,7 @@ public class GameDirector : MonoBehaviour
         if (inBack)
         {
             // Lifted off the floor and hung up.
-            epitaph = "She hangs you with the others, where it stays cold.";
+            epitaph = "Nobody can hear you back here.";
             var from = cam.position;
             for (float t = 0; t < 1f; t += Time.deltaTime / 1.8f)
             {
@@ -1652,9 +1693,9 @@ public class GameDirector : MonoBehaviour
         Sfx.Flat("splat", 1f, 0.7f);
         HUD.I.Fade(1f, 0.15f);
         yield return new WaitForSeconds(0.6f);
+        if (Lives == 0) { yield return HungUp(); yield break; }
         HUD.I.Centre("<color=#8a1410>" + epitaph + "</color>" + (Lives > 0 ? "\n\n<size=30>" + (Lives == 1 ? "One life left" : Lives + " lives left") + "</size>" : ""));
         yield return new WaitForSeconds(3f);
-        if (Lives == 0) { yield return YourShift(); yield break; }
 
         HUD.I.Centre("");
         HUD.I.Splash(0f, 0f);
@@ -1668,48 +1709,160 @@ public class GameDirector : MonoBehaviour
         HUD.I.Say("11:52 p.m. No. You've done this already.", 4f);
     }
 
-    /// <summary>The last life is gone. The store opens again, and the player is the one behind the counter.</summary>
-    IEnumerator YourShift()
+    /// <summary>The last life is gone. The player wakes up hanging in the cold room with the others, and she finishes the job.</summary>
+    IEnumerator HungUp()
     {
         Now = Phase.Ended;
         monster.Vanish();
-        heart.volume = drone.volume = 0f;
+        heart.volume = 0.5f;
+        heart.pitch = 1.2f;
+        drone.volume = 0.2f;
         HUD.I.Centre("");
         HUD.I.Splash(0f, 0f);
         Objective("");
         player.TorchCut = true;
-        cashier.SetActive(false);
-        showInDark.SetActive(false);
-        showAfterReveal.SetActive(false);
-        showAfterPower.SetActive(false);
-        foreach (var b in spareBodies) b.SetActive(false);
-        foreach (var l in emergencyLights) l.enabled = false;
-        SetMainPower(true);
-        probe.RenderProbe();
-        player.Teleport(new Vector3(15f, 0f, 2.2f), 0f);
-        yield return new WaitForSeconds(1f);
-        HUD.I.Fade(0f, 2f);
-        radio.pitch = 0.8f;
-        radio.Play();
-        Announce("pa_welcome", "Good evening, shoppers. Corner Mart will be closing in eight minutes. Please take your items to the checkout.", 8f);
-        yield return new WaitForSeconds(8.5f);
-        HUD.I.Say("You are standing behind the counter. You can't leave it.", 4f);
-        yield return new WaitForSeconds(4f);
-        radio.Stop();
-        for (int n = 0; n < 7; n++)
+        coldDoor.Set(false);
+
+        // Being dragged there, in the dark.
+        for (int n = 0; n < 4; n++)
         {
-            SetMainPower(n % 2 == 0);
-            Sfx.Flat("click", 0.4f);
-            yield return new WaitForSeconds(0.09f);
+            Sfx.Flat("swish", 0.8f, 0.5f);
+            if (n == 2) Sfx.Flat("splat", 0.5f, 0.7f);
+            yield return new WaitForSeconds(0.75f);
         }
-        SetMainPower(false);
-        yield return JumpScare(1.4f, 0.22f, "j_never", "You will never leave");
+        Sfx.Flat("creak", 1f, 0.6f);
+        yield return new WaitForSeconds(0.8f);
+        Sfx.Flat("crack", 1f, 0.8f);
+        yield return new WaitForSeconds(1f);
+
+        var spot = new Vector3(14.4f, 0f, 20.6f);
+        player.Teleport(spot, 180f);
+        var cam = player.cam.transform;
+        var lamp = new GameObject("Cold room light").AddComponent<Light>();
+        lamp.type = LightType.Point;
+        lamp.color = new Color(1f, 0.93f, 0.8f);
+        lamp.range = 8f;
+        lamp.intensity = 1.5f;
+        lamp.transform.position = new Vector3(14.4f, 2.9f, 19f);
+        var behind = new GameObject("Light behind the door").AddComponent<Light>();
+        behind.type = LightType.Point;
+        behind.color = new Color(1f, 0.25f, 0.15f);
+        behind.range = 7f;
+        behind.intensity = 3f;
+        behind.transform.position = new Vector3(14f, 2.2f, 14.2f);
+
+        // Upside down, swinging from the ceiling. She is a point in front of the eyes, or nowhere.
+        float t = 0f;
+        void Hang(float struggle)
+        {
+            t += Time.deltaTime;
+            float sway = 7f * Mathf.Sin(t * 1.7f) * Mathf.Exp(-0.05f * t) + struggle * 5f * (Mathf.PerlinNoise(t * 5f, 3f) - 0.5f);
+            var swing = Quaternion.Euler(0.4f * sway, 0f, sway);
+            var top = spot + Vector3.up * 3.4f;
+            cam.SetPositionAndRotation(top - swing * Vector3.up * 2.2f, Quaternion.Euler(3f, 180f + 6f * Mathf.Sin(t * 0.8f), 180f) * Quaternion.Euler(0f, 0f, sway));
+            lamp.intensity = 1.5f * (Mathf.PerlinNoise(t * 9f, 0f) > 0.28f ? 1f : 0.25f);
+        }
+
+        HUD.I.Fade(0f, 2.5f);
+        Sfx.At("breath", spot + Vector3.up, 0.8f, 1.1f);
+        HUD.I.Say("It's cold. ...Why is the floor up there?", 4f);
+        for (float e = 0f; e < 5.5f; e += Time.deltaTime) { Hang(1f); yield return null; }
+
+        // The door. She comes in between the others.
+        coldDoor.Set(true);
+        Vector3 from = new Vector3(14f, 0f, 15.4f), to = new Vector3(14.4f, 0f, 19.5f);
+        monster.Appear(from, spot);
+        monster.Hush();
+        bool said = false;
+        for (float e = 0f; e < 1f; e += Time.deltaTime / 6f)
+        {
+            Hang(1.6f);
+            monster.transform.SetPositionAndRotation(Vector3.Lerp(from, to, e), Quaternion.LookRotation(Flat(spot - from)));
+            if (e > 0.35f && !said) { said = true; Sfx.At("g_stay", monster.head.position, 1f); HUD.I.Say("<i>stay</i>", 2.5f); }
+            heart.pitch = 1.2f + e;
+            yield return null;
+        }
+
+        // Her face, the right way up, in front of yours.
+        for (float e = 0f; e < 2.6f; e += Time.deltaTime)
+        {
+            Hang(0.5f);
+            monster.rig.headAt = cam.position + cam.forward * Mathf.Lerp(0.95f, 0.42f, Mathf.SmoothStep(0f, 1f, e / 1.6f));
+            monster.faceLight.transform.position = cam.position + cam.forward * 0.05f;
+            monster.faceLight.intensity = 0.4f;
+            yield return null;
+        }
+        GhostSpeaks("j_mine", "You are mine");
+
+        // Round and round goes the cloth.
+        for (int n = 0; n < 5; n++)
+        {
+            Sfx.Flat("swish", 1f, Random.Range(0.7f, 0.9f));
+            HUD.I.Fade(Mathf.Min(1f, 0.28f + n * 0.2f), 0.35f);
+            for (float e = 0f; e < 0.62f; e += Time.deltaTime)
+            {
+                Hang(2f);
+                monster.rig.headAt = cam.position + cam.forward * 0.42f;
+                yield return null;
+            }
+        }
+        HUD.I.Fade(1f, 0.2f);
+        monster.rig.headAt = null;
+        monster.faceLight.intensity = 0f;
+        heart.volume = 0.25f;
+        yield return new WaitForSeconds(1.6f);
+
+        // Seen from outside. There were four.
+        var model = GameObject.Find("Hanging");
+        var mine = Instantiate(model, spot, Quaternion.Euler(0f, 40f, 0f)).transform;
+        cam.position = new Vector3(14f, 1.6f, 16.6f);
+        cam.rotation = Quaternion.LookRotation(new Vector3(14.4f, 1.55f, 20.6f) - cam.position);
+        lamp.transform.position = new Vector3(14.3f, 2.9f, 18.3f);
+        lamp.intensity = 1.9f;
+        from = new Vector3(15.1f, 0f, 20.1f);
+        to = new Vector3(14.05f, 0f, 17.1f); // out of the door, which is where we are looking from
+        monster.Appear(from, spot);
+        monster.Hush();
+        monster.transform.SetPositionAndRotation(from, Quaternion.LookRotation(Flat(spot - from)));
+        HUD.I.Fade(0f, 1.2f);
+        for (float e = 0f; e < 8.5f; e += Time.deltaTime)
+        {
+            // It kicks, then less, then not at all.
+            float life = Mathf.Clamp01(1f - e / 6.5f);
+            var swing = Quaternion.Euler(9f * life * Mathf.Sin(e * 6.5f), 0f, 11f * life * Mathf.Sin(e * 4.7f) + 4f * Mathf.Sin(e * 1.6f) * Mathf.Exp(-0.2f * e));
+            mine.SetPositionAndRotation(spot + Vector3.up * 3.4f - swing * Vector3.up * 3.4f, swing * Quaternion.Euler(0f, 40f, 0f));
+            heart.volume = 0.5f * life;
+            heart.pitch = Mathf.Lerp(0.6f, 1.5f, life);
+            if (e > 2.5f)
+            {
+                float go = Mathf.Clamp01((e - 2.5f) / 4.5f);
+                monster.transform.SetPositionAndRotation(Vector3.Lerp(from, to, go), Quaternion.Slerp(monster.transform.rotation, Quaternion.LookRotation(Flat(to - from)), 3f * Time.deltaTime));
+                if (go >= 1f) break;
+            }
+            yield return null;
+        }
+        heart.volume = 0f;
+        drone.volume = 0f;
         HUD.I.Fade(1f, 0f);
         monster.Vanish();
-        yield return new WaitForSeconds(0.8f);
-        HUD.I.Centre("<size=76><color=#8a1410><b>YOUR SHIFT STARTS NOW</b></color></size>\n\n<size=30>No lives left. The night begins again.</size>");
-        yield return new WaitForSeconds(5f);
-        UnityEngine.SceneManagement.SceneManager.LoadScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene().name);
+        Sfx.Flat("slam", 1f, 0.7f);
+        Destroy(lamp.gameObject);
+        Destroy(behind.gameObject);
+        yield return new WaitForSeconds(1.5f);
+        HUD.I.Centre("<size=76><color=#8a1410><b>NOW THERE ARE FIVE</b></color></size>\n\n<size=30>No lives left.</size>\n\n\n<size=28>Enter or A   start the night again          Q or B   quit</size>");
+        yield return AgainOrQuit();
+    }
+
+    IEnumerator AgainOrQuit()
+    {
+        while (true)
+        {
+            var k = Keyboard.current;
+            if (k != null && k.enterKey.wasPressedThisFrame || Pad.Use)
+                UnityEngine.SceneManagement.SceneManager.LoadScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene().name);
+            if (k != null && k.qKey.wasPressedThisFrame || Pad.Back) Application.Quit();
+            yield return null;
+        }
     }
 
     /// <summary>Her voice in a jumpscare. The bang and scream hit first, then drop so the words are heard over them.</summary>
@@ -1807,14 +1960,7 @@ public class GameDirector : MonoBehaviour
         yield return new WaitForSeconds(1.5f);
         HUD.I.Centre("<size=110><b>NIGHT SHIFT</b></size>\n\n<size=34>Deaths  " + Deaths + "</size>\n\n<size=28>Enter or A   play again          Q or B   quit</size>\n\n\n" +
                      "<size=21><color=#8a8478>Ghost based on \"Ghost Girl Slendrina\" by DemonKun (sketchfab.com/demonkun222), CC BY 4.0</color></size>");
-        while (true)
-        {
-            var k = Keyboard.current;
-            if (k != null && k.enterKey.wasPressedThisFrame || Pad.Use)
-                UnityEngine.SceneManagement.SceneManager.LoadScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene().name);
-            if (k != null && k.qKey.wasPressedThisFrame || Pad.Back) Application.Quit();
-            yield return null;
-        }
+        yield return AgainOrQuit();
     }
 
     // =====================================================================
@@ -1894,6 +2040,7 @@ public class GameDirector : MonoBehaviour
         float next = 0f;
         for (float t = 0; t < 1f; t += Time.deltaTime / seconds)
         {
+            if (dying && Lives == 0) break;
             SetShutter(Mathf.Lerp(from, y, t));
             // The motor calls her to the way out. Only a thrown thing keeps her off it for a while.
             if (Now == Phase.FinalChase && !dying && Time.time > next) { next = Time.time + 1f; Monster.Hear(new Vector3(4.5f, 0f, 2.2f), 100f, false, true); }

@@ -464,9 +464,12 @@ public static partial class StoreBuilder
         Splat(r, new Vector3(2.5f, 0.012f, 18.6f), 2.2f);
 
         // Cold room body
-        Corpse(r, new Vector3(15.6f, 0, 21.2f), 200, shirt);
-        Splat(r, new Vector3(15.3f, 0.012f, 20.6f), 2.6f);
-        Item(r, "fuse", "Take the fuse from his hand", new Vector3(14.85f, 0.12f, 20.35f), new Vector3(0.07f, 0.07f, 0.2f), yellow, 0.5f);
+        // The body, his blood, the fuse and his tag belong together, so that the game can lay him somewhere else every night.
+        var man = new List<Transform>();
+        void Keep() => man.Add(r.GetChild(r.childCount - 1));
+        Corpse(r, new Vector3(15.6f, 0, 21.2f), 200, shirt); Keep();
+        Splat(r, new Vector3(15.3f, 0.012f, 20.6f), 2.6f); Keep();
+        Item(r, "fuse", "Take the fuse from his hand", new Vector3(14.85f, 0.12f, 20.35f), new Vector3(0.07f, 0.07f, 0.2f), yellow, 0.5f); Keep();
         Lamp(r, "Cold glow", new Vector3(14, 2.6f, 20), new Color(0.92f, 0.95f, 0.86f), 1.0f, 5.5f);
         WallSplat(r, new Vector3(13.2f, 1.2f, 21.88f), 1.6f, 0);
         // The way out once the door has slammed: a card on the shelf, the tag on his wrist, and a keypad beside the door.
@@ -481,6 +484,9 @@ public static partial class StoreBuilder
         var hang = Clue(r, "num_hang", "Look at the tag", "NumHang", new Vector3(13.9f, 1.3f, 19.85f), 0.13f, 0.18f, 180);
         var shelfNumber = Clue(r, "num_shelf", "Look at the cardboard", "NumShelf", new Vector3(11.5f, 0.85f, 17.985f), 0.17f, 0.17f, 0);
         var wall = Clue(r, "num_wall", "Look at the wall", null, new Vector3(12.5f, 0.55f, Back - 0.125f), 0.33f, 0.4f, 0);
+        var tagPaper = hang.GetComponentInChildren<Renderer>().sharedMaterial;
+        tagPaper.SetColor("_BaseColor", new Color(0.5f, 0.47f, 0.4f)); // dark enough to read in the torch
+        EditorUtility.SetDirty(tagPaper);
         var digits = new List<Renderer>
         {
             Digit(hang.GetChild(0), "Hang", new Vector3(0f, -0.08f, -0.002f), new Vector2(0.75f, 0.53f), ink),
@@ -495,6 +501,15 @@ public static partial class StoreBuilder
         dir.coldDigits = digits.ToArray();
         Halo(label.gameObject, 0.42f);
         Tag(label.gameObject, "coldtag", "Read the tag on his wrist");
+        man.Add(label);
+        var repairMan = Group("Repair man", r);
+        repairMan.position = new Vector3(15.6f, 0, 21.2f);
+        foreach (var part in man) part.SetParent(repairMan, true);
+        dir.repairMan = repairMan;
+        dir.coldCard = card;
+        dir.coldHang = hang;
+        dir.coldShelf = shelfNumber;
+        dir.coldWall = wall;
         var release = Group("Cold room keypad", r);
         release.position = new Vector3(DoorX[2] + Gap / 2 + 0.3f, 1.35f, D + 0.12f);
         Box("Pad", Vector3.zero, new Vector3(0.17f, 0.25f, 0.04f), rubber, release, false);
